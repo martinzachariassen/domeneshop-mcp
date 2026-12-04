@@ -1,5 +1,11 @@
 # domeneshop-mcp
 
+## 2.0.10
+
+### Patch Changes
+
+- [#99](https://github.com/martinzachariassen/domeneshop-mcp/pull/99) [`1ec808d`](https://github.com/martinzachariassen/domeneshop-mcp/commit/1ec808df382fb345094fcd00ee7b269932eab189) Thanks [@martinzachariassen](https://github.com/martinzachariassen)! - Update `cross-spawn` to fix a Windows command and argument injection advisory, plus dev dependencies (vitest, `@types/node`) and the CodeQL action.
+
 ## 2.0.9
 
 ### Patch Changes
