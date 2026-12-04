@@ -72,9 +72,9 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
+    "@biomejs/biome": "^2.6.10",
     "@changesets/changelog-github": "^1.0.1",
-    "@changesets/cli": "^3.0.2",
+    "@changesets/cli": "^3.1.0",
     "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/newsreader": "^5.3.0",
     "@modelcontextprotocol/client": "^2.4.0",
@@ -84,7 +84,7 @@
     "ajv-formats": "^3.0.1",
     "fast-check": "^4.10.2",
     "husky": "^9.1.7",
-    "subset-font": "^2.9.0",
+    "subset-font": "^2.10.0",
     "tsx": "^4.23.13",
     "typescript": "^7.0.2",
     "vitest": "^5.1.0"
