@@ -33,9 +33,12 @@ export const RECORDS = {
   TXT: { ...base, id: 7, host: "@", type: "TXT", data: "v=spf1 include:_spf.domeneshop.no ~all" },
   ANAME: { ...base, id: 8, host: "@", type: "ANAME", data: "lb.example.net" },
   NS: { ...base, id: 9, host: "sub", type: "NS", data: "ns1.hyp.net" },
-  CAA: { ...base, id: 10, host: "@", type: "CAA", data: "letsencrypt.org", flags: 0, tag: "issue" },
+  CAA: { ...base, id: 10, host: "@", type: "CAA", data: "letsencrypt.org", flags: 0, tag: 0 },
   DS: { ...base, id: 11, host: "@", type: "DS", data: "AB12", tag: 12345, alg: 13, digest: 2 },
 } as const;
+
+/** {@link RECORDS} as the client returns them and the tools take them: CAA tags by name. */
+export const CLIENT_RECORDS = { ...RECORDS, CAA: { ...RECORDS.CAA, tag: "issue" } } as const;
 
 export const DOMAIN_FULL = {
   id: 1,

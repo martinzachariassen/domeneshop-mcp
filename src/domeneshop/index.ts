@@ -9,7 +9,7 @@ export type {
 } from "./http.js";
 export { DomeneshopApiError, DomeneshopNetworkError } from "./http.js";
 export type { DNSRecord, RecordType } from "./resources/dns.js";
-export { DnsResource, RECORD_TYPES } from "./resources/dns.js";
+export { CAA_TAGS, DnsResource, RECORD_TYPES } from "./resources/dns.js";
 export type { Domain, DomainServices } from "./resources/domains.js";
 export { DomainsResource } from "./resources/domains.js";
 export { DynDnsResource } from "./resources/dyndns.js";

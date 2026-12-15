@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { DomeneshopApiError, DomeneshopClient, RECORD_TYPES } from "#domeneshop/index.js";
 import { errorStatuses, OPERATIONS, validateSchema } from "./openapi.js";
 import {
+  CLIENT_RECORDS,
   CREDIT_NOTE,
   DOMAIN_FULL,
   DOMAIN_MINIMAL,
@@ -50,7 +51,7 @@ const HOST_NOT_IN_LIST = "shop";
 const CALLS: Record<string, [(client: DomeneshopClient) => Promise<unknown>, unknown]> = {
   "GET /domains": [(c) => c.domains.list(), [DOMAIN_FULL, DOMAIN_MINIMAL]],
   "GET /domains/{domainId}": [(c) => c.domains.get(1), DOMAIN_FULL],
-  "GET /domains/{domainId}/dns": [(c) => c.dns.list(1), Object.values(RECORDS)],
+  "GET /domains/{domainId}/dns": [(c) => c.dns.list(1), Object.values(CLIENT_RECORDS)],
   "POST /domains/{domainId}/dns": [(c) => c.dns.create(1, withoutId(RECORDS.A)), 1],
   "GET /domains/{domainId}/dns/{recordId}": [(c) => c.dns.get(1, 1), RECORDS.A],
   "PUT /domains/{domainId}/dns/{recordId}": [
@@ -109,8 +110,8 @@ describe("client requests match the spec", () => {
     "creates and replaces a %s record with a body the spec accepts",
     async (type) => {
       await withSpecServer(async (client) => {
-        await client.dns.create(1, withoutId(RECORDS[type]));
-        await client.dns.update(1, RECORDS[type].id, withoutId(RECORDS[type]));
+        await client.dns.create(1, withoutId(CLIENT_RECORDS[type]));
+        await client.dns.update(1, CLIENT_RECORDS[type].id, withoutId(CLIENT_RECORDS[type]));
       });
     },
   );

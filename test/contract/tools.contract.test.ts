@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { connectTo, listToolsByName, resultText } from "#testing/mcpHarness.js";
 import {
+  CLIENT_RECORDS,
   CREDIT_NOTE,
   DOMAIN_FULL,
   FORWARD_FULL,
@@ -109,7 +110,7 @@ describe("MCP tools against the Domeneshop spec", () => {
     }
   });
 
-  it.each(Object.entries(RECORDS))(
+  it.each(Object.entries(CLIENT_RECORDS))(
     "create_dns_record sends a %s record the spec accepts",
     async (_type, record) => {
       const { result, violations } = await callAgainstSpec("create_dns_record", recordArgs(record));
@@ -119,7 +120,7 @@ describe("MCP tools against the Domeneshop spec", () => {
     },
   );
 
-  it.each(Object.entries(RECORDS))(
+  it.each(Object.entries(CLIENT_RECORDS))(
     "update_dns_record sends a %s record the spec accepts",
     async (_type, record) => {
       const { result, violations } = await callAgainstSpec("update_dns_record", {
@@ -155,7 +156,7 @@ describe("output schemas accept every response the spec allows", () => {
   it.each<[string, Args, string, unknown]>([
     ["list_domains", {}, "domains", expect.arrayContaining([DOMAIN_FULL])],
     ["get_domain", { domain_id: 1 }, "id", DOMAIN_FULL.id],
-    ["list_dns_records", { domain_id: 1 }, "records", Object.values(RECORDS)],
+    ["list_dns_records", { domain_id: 1 }, "records", Object.values(CLIENT_RECORDS)],
     ["get_dns_record", { domain_id: 1, record_id: 1 }, "data", RECORDS.A.data],
     ["list_forwards", { domain_id: 1 }, "forwards", expect.arrayContaining([FORWARD_FULL])],
     ["get_forward", { domain_id: 1, host: "www" }, "url", FORWARD_FULL.url],

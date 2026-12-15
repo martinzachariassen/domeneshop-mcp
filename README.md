@@ -335,8 +335,8 @@ All eleven record types Domeneshop accepts are supported:
 | `DS` | `tag`, `alg`, `digest` |
 | `CAA` | `flags`, `tag` |
 
-`tag` is a number for `DS` (the key tag, 0-65535) and a string for `CAA` (the
-property tag, such as `issue`). `A` and `AAAA` data must be an address of the
+`tag` is a number for `DS` (the key tag, 0-65535) and for `CAA` the property
+tag: `issue`, `issuewild` or `iodef`. `A` and `AAAA` data must be an address of the
 matching family, and the numeric fields are range-checked.
 
 </details>

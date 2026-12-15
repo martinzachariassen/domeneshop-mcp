@@ -39,9 +39,16 @@ export interface DNSRecord {
   alg?: number | undefined;
   digest?: number | undefined;
   flags?: number | undefined;
-  /** Number for DS (key tag), string for CAA (property tag). */
+  /** Number for DS (key tag); for CAA the property name from {@link CAA_TAGS}. */
   tag?: number | string | undefined;
 }
+
+/**
+ * The API stores a CAA property tag as its index in this list: it rejects
+ * `tag: "issue"` and lists a record published as `0 issue "letsencrypt.org"`
+ * with `tag: "0"`. Callers use the names, and the client converts both ways.
+ */
+export const CAA_TAGS = ["issue", "issuewild", "iodef"] as const;
 
 const NUMERIC_FIELDS = [
   "ttl",
@@ -71,7 +78,22 @@ function normalizeRecord(record: DNSRecord): DNSRecord {
   if (record.type.toUpperCase() === "DS" && isIntegerString(record.tag)) {
     normalized.tag = Number(record.tag);
   }
+  if (record.type.toUpperCase() === "CAA") {
+    const name = CAA_TAGS[Number(record.tag)];
+    if (name !== undefined && (typeof record.tag === "number" || isIntegerString(record.tag))) {
+      normalized.tag = name;
+    }
+  }
   return normalized;
+}
+
+function toApiRecord(record: DNSRecord): DNSRecord {
+  if (record.type.toUpperCase() !== "CAA" || typeof record.tag !== "string") {
+    return record;
+  }
+  const tag = record.tag.toLowerCase();
+  const code = CAA_TAGS.findIndex((name) => name === tag);
+  return code === -1 ? record : { ...record, tag: code };
 }
 
 function isIntegerString(value: unknown): value is string {
@@ -110,7 +132,7 @@ export class DnsResource {
     const { data } = await this.transport.request<{ id: number }>(
       "POST",
       `/domains/${String(domainId)}/dns`,
-      { body: record, signal: call.signal },
+      { body: toApiRecord(record), signal: call.signal },
     );
     const { id } = assertDefined(data, "domeneshop: empty response for created DNS record");
     if (!Number.isInteger(id)) {
@@ -127,7 +149,7 @@ export class DnsResource {
     call: CallOptions = {},
   ): Promise<void> {
     await this.transport.request("PUT", `/domains/${String(domainId)}/dns/${String(recordId)}`, {
-      body: record,
+      body: toApiRecord(record),
       signal: call.signal,
     });
   }
