@@ -138,7 +138,7 @@ describe("MCP tools with only the required arguments", () => {
     ["create_dns_record", { domain_id: 1, host: "www", type: "A", data: "192.0.2.1" }],
     ["update_dns_record", { domain_id: 1, record_id: 1, host: "@", type: "TXT", data: "x" }],
     ["upsert_dns_record", { domain_id: 1, host: "new", type: "CNAME", data: "example.com" }],
-    ["patch_dns_record", { domain_id: 1, record_id: 1 }],
+    ["patch_dns_record", { domain_id: 1, record_id: 1, data: "192.0.2.2" }],
     ["create_forward", { domain_id: 1, host: "www", url: "https://example.com" }],
     ["update_dyndns", { hostname: "www.example.com" }],
     ["list_dns_records", { domain_id: 1 }],

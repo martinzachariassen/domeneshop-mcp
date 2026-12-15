@@ -11,7 +11,7 @@ import {
   uintField,
 } from "../fields.js";
 import { dnsRecordOutput } from "../outputs.js";
-import { mergeRecord, pickRecord, validateRecord } from "../records.js";
+import { mergeRecord, pickRecord, RECORD_FIELDS, validateRecord } from "../records.js";
 import type { ToolRegistrar } from "../registry.js";
 import { jsonResult, listResult, textResult } from "../result.js";
 import { toolHandler } from "../tool.js";
@@ -22,6 +22,7 @@ const recordFieldsShape = {
   data: z
     .string()
     .min(1)
+    .refine((data) => data.trim() !== "", { message: "must not be blank" })
     .describe(
       "the record's main value: an IPv4 address for A, an IPv6 address for AAAA, a hostname for ANAME/CNAME/MX/NS/SRV, free text for TXT, the CAA property value, or the hex hash for DS/TLSA",
     ),
@@ -184,7 +185,7 @@ export function registerDNSTools(server: ToolRegistrar, client: DomeneshopClient
       description:
         "Change only some fields of an existing DNS record, e.g. just data or ttl. " +
         "The current record is read first and every field you leave out keeps its stored value; " +
-        "when you change the type, give the new type's required fields too. " +
+        "Give at least one field to change; when you change the type, give the new type's required fields too. " +
         "Prefer this over update_dns_record. Returns the stored record.",
       inputSchema: z.object({
         domain_id: domainIdField,
@@ -195,6 +196,11 @@ export function registerDNSTools(server: ToolRegistrar, client: DomeneshopClient
       ...destructive("Patch DNS record"),
     },
     toolHandler(async (args, { signal }) => {
+      if (RECORD_FIELDS.every((field) => args[field] === undefined)) {
+        throw new Error(
+          `patch_dns_record needs at least one field to change: ${RECORD_FIELDS.join(", ")}`,
+        );
+      }
       const existing = await client.dns.get(args.domain_id, args.record_id, { signal });
       const record = mergeRecord(existing, args);
       validateRecord(record);
