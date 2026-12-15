@@ -67,6 +67,13 @@ describe("run", () => {
     expect(stderr.join("\n")).not.toContain("    at ");
   });
 
+  it("prints no stack for an unknown tool name in debug mode", async () => {
+    const { io, stderr } = fakeIO();
+    const env = { ...CREDENTIALS, DOMENESHOP_DISABLED_TOOLS: "nope", DOMENESHOP_DEBUG: "1" };
+    await expect(run([], env, io)).resolves.toBe(1);
+    expect(stderr.join("\n")).not.toContain("    at ");
+  });
+
   it("never prints a stack for a configuration error, even in debug mode", async () => {
     const { io, stderr } = fakeIO();
     await expect(run([], { DOMENESHOP_DEBUG: "1" }, io)).resolves.toBe(1);

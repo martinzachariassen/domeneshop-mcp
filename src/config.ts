@@ -42,7 +42,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     token,
     secret,
     readOnly: parseBoolean(env, "DOMENESHOP_READ_ONLY"),
-    tools: env["DOMENESHOP_TOOLS"]?.trim() ? parseList(env["DOMENESHOP_TOOLS"]) : undefined,
+    tools: parseAllowlist(env["DOMENESHOP_TOOLS"]),
     disabledTools: parseList(env["DOMENESHOP_DISABLED_TOOLS"]),
     timeoutMs: parseTimeout(env["DOMENESHOP_TIMEOUT_MS"]),
     debug: parseBoolean(env, "DOMENESHOP_DEBUG"),
@@ -73,14 +73,23 @@ function parseList(value: string | undefined): ReadonlySet<string> {
   );
 }
 
+/** An allowlist with no names in it (unset, blank or only commas) means "no allowlist", not "allow nothing". */
+function parseAllowlist(value: string | undefined): ReadonlySet<string> | undefined {
+  const names = parseList(value);
+  return names.size > 0 ? names : undefined;
+}
+
+/** Node's timers overflow above this and fire at once. */
+const MAX_TIMEOUT_MS = 2_147_483_647;
+
 function parseTimeout(value: string | undefined): number | undefined {
   if (value === undefined || value.trim() === "") {
     return undefined;
   }
-  const ms = Number(value);
-  if (!Number.isInteger(ms) || ms <= 0) {
+  const ms = /^\d+$/.test(value.trim()) ? Number(value) : Number.NaN;
+  if (!(ms > 0 && ms <= MAX_TIMEOUT_MS)) {
     throw new ConfigError(
-      `DOMENESHOP_TIMEOUT_MS must be a positive whole number of milliseconds, got "${value}"`,
+      `DOMENESHOP_TIMEOUT_MS must be a whole number of milliseconds from 1 to ${MAX_TIMEOUT_MS}, got "${value}"`,
     );
   }
   return ms;
