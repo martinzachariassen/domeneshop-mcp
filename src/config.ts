@@ -22,7 +22,7 @@ export const ENV_HELP = `Environment variables:
   DOMENESHOP_READ_ONLY       "true" or "1" to expose only read-only tools
   DOMENESHOP_TOOLS           comma-separated allowlist of tool names to expose
   DOMENESHOP_DISABLED_TOOLS  comma-separated tool names to hide
-  DOMENESHOP_TIMEOUT_MS      per-request timeout in milliseconds (default 30000)
+  DOMENESHOP_TIMEOUT_MS      timeout per request attempt in milliseconds (default 30000)
   DOMENESHOP_DEBUG           "true" or "1" to log each API request to stderr`;
 
 const TRUE_VALUES = new Set(["1", "true", "yes", "on"]);
