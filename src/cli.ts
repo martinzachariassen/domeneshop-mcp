@@ -25,6 +25,8 @@ export interface CliIO {
   connect: (server: McpServer) => Promise<void>;
   onSignal: (signal: NodeJS.Signals, handler: (signal: NodeJS.Signals) => void) => void;
   exit: (code: number) => void;
+  /** Points the client at a fake API under test; the bin never sets it, so users cannot. */
+  apiBaseUrl?: string | undefined;
 }
 
 /**
@@ -71,6 +73,7 @@ async function start(
   const config = loadConfig(env);
 
   const client = new DomeneshopClient(config.token, config.secret, {
+    baseUrl: io.apiBaseUrl,
     timeoutMs: config.timeoutMs,
     onResponse: config.debug ? (event) => log(formatRequest(event)) : undefined,
   });

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport, type McpServer } from "@modelcontextprotocol/server";
 import { describe, expect, it, vi } from "vitest";
+import { sendJson, withTestServer } from "#testing/testServer.js";
 import { type CliIO, formatRequest, run, USAGE } from "../src/cli.js";
 import { VERSION } from "../src/version.js";
 
@@ -23,6 +24,31 @@ function fakeIO(overrides: Partial<CliIO> = {}) {
     ...overrides,
   };
   return { io, stdout, stderr, signals, servers };
+}
+
+/** Runs the CLI against a fake API that has no domains and lists them once through MCP. */
+function listDomainsThroughCli(env: Record<string, string>) {
+  return withTestServer(
+    (_req, res) => sendJson(res, 200, []),
+    async (apiServer) => {
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+      const { io, stderr } = fakeIO({
+        connect: (server) => server.connect(serverTransport),
+        apiBaseUrl: apiServer.baseUrl,
+      });
+      const client = new Client({ name: "cli-test", version: "1.0.0" });
+      try {
+        await run([], env, io);
+        await client.connect(clientTransport);
+        const result = await client.callTool({ name: "list_domains", arguments: {} });
+        expect(result.isError).toBeFalsy();
+        expect(apiServer.requests).toHaveLength(1);
+        return stderr;
+      } finally {
+        await client.close();
+      }
+    },
+  );
 }
 
 describe("run", () => {
@@ -132,6 +158,18 @@ describe("run", () => {
     } finally {
       await client.close();
     }
+  });
+
+  it("logs every API request to stderr in debug mode", async () => {
+    const stderr = await listDomainsThroughCli({ ...CREDENTIALS, DOMENESHOP_DEBUG: "1" });
+    expect(stderr).toContainEqual(
+      expect.stringMatching(/^domeneshop-mcp: GET \/domains -> 200 in \d+ ms$/),
+    );
+  });
+
+  it("logs nothing about API requests when debug is off", async () => {
+    const stderr = await listDomainsThroughCli(CREDENTIALS);
+    expect(stderr).toEqual([]);
   });
 
   it("shuts down once on SIGINT or SIGTERM, logging in debug mode", async () => {
