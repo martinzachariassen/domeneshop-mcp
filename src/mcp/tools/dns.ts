@@ -62,7 +62,7 @@ const recordFieldsShape = {
     .union([uintField(65535), z.string().trim().min(1)])
     .optional()
     .describe(
-      "required for DS as a number (the key tag 0-65535 of the referenced DNSKEY) and for CAA as a string (the property tag, e.g. issue, issuewild or iodef)",
+      "required for DS as a number (the key tag 0-65535 of the referenced DNSKEY) and for CAA as the property tag: issue, issuewild or iodef",
     ),
 };
 

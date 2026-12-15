@@ -119,12 +119,16 @@ describe("validateRecord (property-based)", () => {
     );
   });
 
-  it("requires a numeric DS tag and a string CAA tag", () => {
+  it("requires a numeric DS tag and a CAA tag Domeneshop stores", () => {
     const ds = { host: "@", type: "DS", data: "ab", alg: 13, digest: 2 };
     const caa = { host: "@", type: "CAA", data: "letsencrypt.org", flags: 0 };
     expect(() => validateRecord({ ...ds, tag: "12345" })).toThrow(
       "DS records need tag as a number",
     );
-    expect(() => validateRecord({ ...caa, tag: 0 })).toThrow("CAA records need tag as a string");
+    expect(() => validateRecord({ ...caa, tag: 0 })).toThrow("CAA records need tag issue");
+    expect(() => validateRecord({ ...caa, tag: "contactemail" })).toThrow(
+      "CAA records need tag issue, issuewild, iodef",
+    );
+    expect(() => validateRecord({ ...caa, tag: "IssueWild" })).not.toThrow();
   });
 });

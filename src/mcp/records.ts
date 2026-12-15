@@ -1,6 +1,6 @@
 import { isIP } from "node:net";
 import { domainToASCII } from "node:url";
-import type { DNSRecord } from "../domeneshop/index.js";
+import { CAA_TAGS, type DNSRecord } from "../domeneshop/index.js";
 import { isUnscopedIP } from "./fields.js";
 
 /** Every writable DNS record field; `id` is read-only. */
@@ -111,7 +111,13 @@ export function validateRecord(record: DNSRecord): void {
   if (type === "DS" && typeof record.tag !== "number") {
     throw new Error("DS records need tag as a number: the key tag of the referenced DNSKEY");
   }
-  if (type === "CAA" && typeof record.tag !== "string") {
-    throw new Error("CAA records need tag as a string, e.g. issue, issuewild or iodef");
+  if (type === "CAA" && !isCaaTag(record.tag)) {
+    throw new Error(
+      `CAA records need tag ${CAA_TAGS.join(", ")}, the only property tags Domeneshop stores, got ${JSON.stringify(record.tag)}`,
+    );
   }
+}
+
+function isCaaTag(tag: unknown): boolean {
+  return typeof tag === "string" && (CAA_TAGS as readonly string[]).includes(tag.toLowerCase());
 }

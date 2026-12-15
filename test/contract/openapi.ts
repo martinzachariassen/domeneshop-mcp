@@ -43,7 +43,7 @@ const OVERLAY_RECORD_TYPES: Record<string, Json> = {
   CAA: {
     data: { type: "string" },
     flags: { type: "integer", minimum: 0, maximum: 255 },
-    tag: { type: "string" },
+    tag: { type: "integer", minimum: 0 },
   },
   DS: {
     data: { type: "string" },

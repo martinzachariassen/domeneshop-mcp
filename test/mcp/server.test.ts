@@ -269,10 +269,15 @@ describe("tool calls end-to-end", () => {
 
         expect(result.isError).not.toBe(true);
         expect(received["type"]).toBe("CAA");
-        expect(received["tag"]).toBe("issue");
+        expect(received["tag"]).toBe(0);
         expect(received["flags"]).toBe(0);
         expect(harness.apiServer.requests[1]?.url).toBe("/domains/42/dns/99");
-        expect(result.structuredContent).toMatchObject({ id: 99, type: "CAA", ttl: 3600 });
+        expect(result.structuredContent).toMatchObject({
+          id: 99,
+          type: "CAA",
+          ttl: 3600,
+          tag: "issue",
+        });
       },
     );
   });

@@ -185,7 +185,13 @@ const REJECTED: Case[] = [
     "CAA with a numeric tag",
     "create_dns_record",
     { domain_id: 42, host: "@", type: "CAA", data: "x", tag: 0, flags: 0 },
-    "CAA records need tag as a string",
+    "CAA records need tag issue, issuewild, iodef",
+  ],
+  [
+    "CAA with a tag Domeneshop does not store",
+    "create_dns_record",
+    { domain_id: 42, host: "@", type: "CAA", data: "x", tag: "contactemail", flags: 0 },
+    'got "contactemail"',
   ],
   [
     "A with a hostname",
@@ -358,6 +364,11 @@ describe("input validation", () => {
       "DS at the field limits",
       "create_dns_record",
       { host: "@", type: "DS", data: "ab", tag: 65535, alg: 255, digest: 255 },
+    ],
+    [
+      "CAA iodef in capitals",
+      "create_dns_record",
+      { host: "@", type: "CAA", data: "mailto:security@example.com", tag: "IODEF", flags: 0 },
     ],
     [
       "CAA with a critical flag",

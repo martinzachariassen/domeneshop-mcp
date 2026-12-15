@@ -45,7 +45,7 @@ describe("DnsResource", () => {
       },
       { id: 3, host: "@", type: "TLSA", data: "ABCD", usage: 3, selector: 1, dtype: 1 },
       { id: 4, host: "@", type: "DS", data: "ABCD", tag: 12345, alg: 13, digest: 2 },
-      { id: 5, host: "@", type: "CAA", data: "letsencrypt.org", flags: 0, tag: "issue" },
+      { id: 5, host: "@", type: "CAA", data: "letsencrypt.org", flags: 0, tag: 0 },
       { id: 6, host: "@", type: "ANAME", data: "example.com" },
       { id: 7, host: "sub", type: "NS", data: "ns1.example.com" },
     ];
@@ -81,7 +81,7 @@ describe("DnsResource", () => {
         port: "5060",
       },
       { id: 3, host: "@", type: "DS", data: "ABCD", tag: "12345", alg: "13", digest: "2" },
-      { id: 4, host: "@", type: "CAA", data: "letsencrypt.org", flags: "0", tag: "issue" },
+      { id: 4, host: "@", type: "CAA", data: "letsencrypt.org", flags: "0", tag: "0" },
       { id: 5, host: "@", type: "MX", data: "mx.example.com", priority: "high" },
     ];
 
@@ -105,6 +105,56 @@ describe("DnsResource", () => {
         expect(odd?.priority).toBe("high");
 
         expect(await dns.get(1, 2)).toMatchObject({ priority: 10, weight: 100, port: 5060 });
+      },
+    );
+  });
+
+  it.each<[unknown, unknown]>([
+    [0, "issue"],
+    ["1", "issuewild"],
+    [2, "iodef"],
+    [7, 7],
+    ["issue", "issue"],
+  ])("reads the CAA tag code %j as %j", async (apiTag, tag) => {
+    const record = { id: 1, host: "@", type: "CAA", data: "letsencrypt.org", flags: 0 };
+    await withResource(
+      (_req, res) => {
+        sendJson(res, 200, [{ ...record, tag: apiTag }]);
+      },
+      async (dns) => {
+        expect(await dns.list(1)).toEqual([{ ...record, tag }]);
+      },
+    );
+  });
+
+  it.each<[string, unknown]>([
+    ["issue", 0],
+    ["issuewild", 1],
+    ["IODEF", 2],
+    ["contactemail", "contactemail"],
+  ])("sends the CAA tag %j as the code %j on create and update", async (tag, apiTag) => {
+    const record = { host: "@", type: "CAA", data: "letsencrypt.org", flags: 0, tag };
+    await withResource(
+      (_req, res) => {
+        sendJson(res, 201, { id: 1 });
+      },
+      async (dns, server) => {
+        await dns.create(1, record);
+        await dns.update(1, 1, record);
+        const bodies = server.requests.map((r) => JSON.parse(r.body) as Record<string, unknown>);
+        expect(bodies.map((body) => body["tag"])).toEqual([apiTag, apiTag]);
+      },
+    );
+  });
+
+  it("leaves a DS tag alone when sending it", async () => {
+    await withResource(
+      (_req, res) => {
+        sendJson(res, 201, { id: 1 });
+      },
+      async (dns, server) => {
+        await dns.create(1, { host: "@", type: "DS", data: "AB", tag: 2, alg: 13, digest: 2 });
+        expect(JSON.parse(server.requests[0]?.body ?? "{}")).toMatchObject({ tag: 2 });
       },
     );
   });
@@ -141,7 +191,7 @@ describe("DnsResource", () => {
           tag: "issue",
         });
         expect(received["flags"]).toBe(0);
-        expect(received["tag"]).toBe("issue");
+        expect(received["tag"]).toBe(0);
         expect(received["ttl"]).toBe(3600);
       },
     );
