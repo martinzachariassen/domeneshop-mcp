@@ -112,7 +112,11 @@ export class DnsResource {
       `/domains/${String(domainId)}/dns`,
       { body: record, signal: call.signal },
     );
-    return assertDefined(data, "domeneshop: empty response for created DNS record").id;
+    const { id } = assertDefined(data, "domeneshop: empty response for created DNS record");
+    if (!Number.isInteger(id)) {
+      throw new Error("domeneshop: the response for the created DNS record has no id");
+    }
+    return id;
   }
 
   /** Replaces the whole record: fields left unset are dropped. */

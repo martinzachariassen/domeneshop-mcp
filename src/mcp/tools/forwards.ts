@@ -88,7 +88,7 @@ export function registerForwardTools(server: ToolRegistrar, client: DomeneshopCl
     "update_forward",
     {
       description:
-        "Update an existing HTTP forward for a domain. Returns the stored forward. " +
+        "Update an existing HTTP forward for a domain. Returns the forward as updated. " +
         "frame keeps its stored value unless given. The host itself cannot be changed: " +
         "to move a forward, delete it and create it again for the new host.",
       inputSchema: forwardInput,
