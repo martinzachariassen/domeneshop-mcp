@@ -104,10 +104,23 @@ describe("CLI entry point", () => {
 
   it("shuts down cleanly on SIGTERM", async () => {
     const child = spawn(tsxBin, [cliPath], {
-      env: { ...baseEnv, DOMENESHOP_API_TOKEN: "token", DOMENESHOP_API_SECRET: "secret" },
+      env: {
+        ...baseEnv,
+        DOMENESHOP_API_TOKEN: "token",
+        DOMENESHOP_API_SECRET: "secret",
+        DOMENESHOP_DEBUG: "1",
+      },
       stdio: ["pipe", "pipe", "pipe"],
     });
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    let stderr = "";
+    await new Promise<void>((resolve) => {
+      child.stderr.on("data", (chunk: Buffer) => {
+        stderr += chunk.toString();
+        if (stderr.includes("connected over stdio")) {
+          resolve();
+        }
+      });
+    });
     const exited = new Promise<number | null>((resolve) => {
       child.on("exit", (code) => resolve(code));
     });
@@ -120,6 +133,7 @@ describe("CLI entry point", () => {
       child.kill("SIGKILL");
     }
     expect(code).toBe(0);
+    expect(stderr).toContain("received SIGTERM, shutting down");
   }, 10000);
 
   it("connects over stdio once credentials are present", async () => {

@@ -303,11 +303,11 @@ describe("HttpTransport", () => {
     await withTestServer(neverRespond, async (server) => {
       const transport = new HttpTransport("token", "secret", {
         baseUrl: server.baseUrl,
-        timeoutMs: 50,
+        timeoutMs: 500,
       });
       const error = await transport.request("POST", "/things").catch((e: unknown) => e);
       expect(error).toBeInstanceOf(DomeneshopNetworkError);
-      expect((error as Error).message).toContain("timed out after 50 ms");
+      expect((error as Error).message).toContain("timed out after 500 ms");
       expect((error as Error).message).toContain("may still have been applied");
       expect(server.requests).toHaveLength(1);
     });
