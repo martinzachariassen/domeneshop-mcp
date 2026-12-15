@@ -2,13 +2,16 @@
 /**
  * Domeneshop publishes its OpenAPI spec only embedded in the Redoc docs page.
  * `--update` stores it as the contract-test fixture; `--check` exits 1 if the
- * published spec differs from the fixture and prints the changed paths.
+ * published spec differs from the fixture and prints the changed paths. Any
+ * failure to fetch or parse the spec exits 3, so the spec-drift workflow can
+ * tell drift from a broken check.
  */
 import { readFile, writeFile } from "node:fs/promises";
 
 const DOCS_URL = "https://api.domeneshop.no/docs/";
 const FIXTURE = new URL("../test/contract/domeneshop-openapi.json", import.meta.url);
 const MARKER = "__redoc_state = ";
+const EXIT_CHECK_FAILED = 3;
 
 /**
  * @param {unknown} value
@@ -40,7 +43,15 @@ async function fetchSpec() {
     throw new Error(`no ${MARKER.trim()} found in ${DOCS_URL}; the docs page changed format`);
   }
   const end = html.indexOf(";\n", start);
+  if (end === -1) {
+    throw new Error(
+      `no end of ${MARKER.trim()} found in ${DOCS_URL}; the docs page changed format`,
+    );
+  }
   const state = JSON.parse(html.slice(start + MARKER.length, end));
+  if (state?.spec?.data === undefined) {
+    throw new Error(`${MARKER.trim()} in ${DOCS_URL} holds no spec; the docs page changed format`);
+  }
   return sortKeys(state.spec.data);
 }
 
@@ -71,7 +82,10 @@ if (mode !== "--check" && mode !== "--update") {
   process.exit(2);
 }
 
-const published = await fetchSpec();
+const published = await fetchSpec().catch((/** @type {unknown} */ error) => {
+  console.error(`could not read the published spec: ${String(error)}`);
+  process.exit(EXIT_CHECK_FAILED);
+});
 if (mode === "--update") {
   await writeFile(FIXTURE, `${JSON.stringify(published, null, 2)}\n`);
   console.log(`wrote ${FIXTURE.pathname}`);

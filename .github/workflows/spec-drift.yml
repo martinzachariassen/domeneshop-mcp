@@ -29,9 +29,11 @@ jobs:
           node scripts/openapi.mjs --check > "$RUNNER_TEMP/drift.txt"
           code=$?
           cat "$RUNNER_TEMP/drift.txt"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
           exit $code
 
-      - if: failure() && steps.check.outcome == 'failure'
+      # Exit code 1 is drift; anything else is a broken check and only fails the run.
+      - if: failure() && steps.check.outputs.code == '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
