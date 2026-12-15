@@ -95,6 +95,15 @@ describe("ForwardsResource", () => {
     );
   });
 
+  it.each([".", "..", "..."])("refuses the dot-only host '%s' without a request", async (host) => {
+    await withResource(liveApi([PLAIN]), async (forwards, server) => {
+      await expect(forwards.get(1, host)).rejects.toThrow("not a forward host");
+      await expect(forwards.update(1, host, PLAIN)).rejects.toThrow("not a forward host");
+      await expect(forwards.delete(1, host)).rejects.toThrow("not a forward host");
+      expect(server.requests).toHaveLength(0);
+    });
+  });
+
   it.each([
     ["no Location header", {}, "www"],
     ["an undecodable Location", { Location: "/domains/42/forwards/%E0%A4%A" }, "%E0%A4%A"],
