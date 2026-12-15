@@ -1,5 +1,25 @@
 # domeneshop-mcp
 
+## 2.0.12
+
+### Patch Changes
+
+- [#112](https://github.com/martinzachariassen/domeneshop-mcp/pull/112) [`96f3ca1`](https://github.com/martinzachariassen/domeneshop-mcp/commit/96f3ca1023e1f7ebfbf00fb4d3dc653727203853) Thanks [@martinzachariassen](https://github.com/martinzachariassen)! - Stricter input checks and configuration fixes from a break-it sweep:
+  
+  - DNS writes reject hostname-type data (CNAME, MX, NS, SRV, ANAME) that is not a hostname, blank data, hosts with a trailing dot, and IPv6 addresses with a zone id. `patch_dns_record` refuses a call with no field to change.
+  - `update_dyndns` no longer turns numeric hostnames such as `1` into IPv4 addresses, and rejects IPs with a zone id.
+  - A blank `list_domains` filter is ignored.
+  - `DOMENESHOP_TIMEOUT_MS` accepts only plain whole numbers up to 2147483647. Larger values used to make every request fail at once.
+  - A `DOMENESHOP_TOOLS` value made only of commas no longer hides every tool. An unknown tool name in a tool list no longer prints a stack trace in debug mode.
+  - A `null` response body is reported as an empty response instead of a raw TypeError.
+  - The published package no longer includes the `prepare` script, so npm 12 no longer asks to approve it on install.
+
+- [#127](https://github.com/martinzachariassen/domeneshop-mcp/pull/127) [`97df8f0`](https://github.com/martinzachariassen/domeneshop-mcp/commit/97df8f00086fb486177539e2a56d387be5daf0e1) Thanks [@martinzachariassen](https://github.com/martinzachariassen)! - CAA records work again. Domeneshop stores the CAA property tag as a code and rejected `tag: "issue"`, so CAA records could not be created or updated. The tools still take `issue`, `issuewild` or `iodef`, send the code the API expects, and show tags by name when listing records (they used to show `"0"`). Other property tags are rejected before anything is sent.
+
+- [#122](https://github.com/martinzachariassen/domeneshop-mcp/pull/122) [`ffdd9fa`](https://github.com/martinzachariassen/domeneshop-mcp/commit/ffdd9fa07dbc0c99bef630eabbca47942adf927d) Thanks [@martinzachariassen](https://github.com/martinzachariassen)! - The API client refuses a forward host made of only dots (`.`, `..`) instead of sending the request to another endpoint.
+
+- [#125](https://github.com/martinzachariassen/domeneshop-mcp/pull/125) [`0b52741`](https://github.com/martinzachariassen/domeneshop-mcp/commit/0b52741ba88611e8eadbe064afc31b558c7db094) Thanks [@martinzachariassen](https://github.com/martinzachariassen)! - Tools that change something (DNS records, forwards, dynamic DNS) reject unknown arguments. A misspelled argument such as `TTL` now comes back as an error naming the key instead of being ignored, which for `update_dns_record` silently reset the TTL to the default.
+
 ## 2.0.11
 
 ### Patch Changes
