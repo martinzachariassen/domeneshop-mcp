@@ -5,6 +5,7 @@
  * via `npm run version`; test/distribution.test.ts fails if they drift.
  */
 import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 
 /** @param {string} file */
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
@@ -14,17 +15,30 @@ const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
  */
 const writeJson = (file, value) => writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 
-const { version } = readJson("package.json");
+/**
+ * @param {string} dir the package root
+ * @returns {string} the version written
+ */
+export function syncVersion(dir) {
+  const { version } = readJson(path.join(dir, "package.json"));
 
-const server = readJson("server.json");
-server.version = version;
-for (const pkg of server.packages) {
-  pkg.version = version;
+  const serverFile = path.join(dir, "server.json");
+  const server = readJson(serverFile);
+  server.version = version;
+  for (const pkg of server.packages) {
+    pkg.version = version;
+  }
+  writeJson(serverFile, server);
+
+  const manifestFile = path.join(dir, "mcpb", "manifest.json");
+  const manifest = readJson(manifestFile);
+  manifest.version = version;
+  writeJson(manifestFile, manifest);
+
+  return version;
 }
-writeJson("server.json", server);
 
-const manifest = readJson("mcpb/manifest.json");
-manifest.version = version;
-writeJson("mcpb/manifest.json", manifest);
-
-console.log(`server.json and mcpb/manifest.json set to ${version}`);
+if (import.meta.main) {
+  const version = syncVersion(process.cwd());
+  console.log(`server.json and mcpb/manifest.json set to ${version}`);
+}

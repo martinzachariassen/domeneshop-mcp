@@ -7,7 +7,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text", "html", "lcov"],
-      include: ["src/**/*.ts"],
+      include: ["src/**/*.ts", "scripts/{build-mcpb,openapi,sync-version}.mjs"],
       exclude: ["src/index.ts"],
       thresholds: {
         statements: 90,
