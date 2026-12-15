@@ -1,5 +1,11 @@
 # domeneshop-mcp
 
+## 2.0.11
+
+### Patch Changes
+
+- [#109](https://github.com/martinzachariassen/domeneshop-mcp/pull/109) [`68ac8e3`](https://github.com/martinzachariassen/domeneshop-mcp/commit/68ac8e390bcaa14de4c4d31b5266dbf87ee65e45) Thanks [@martinzachariassen](https://github.com/martinzachariassen)! - Update `@modelcontextprotocol/server` to 2.5.0, plus dev dependencies and GitHub Actions.
+
 ## 2.0.10
 
 ### Patch Changes
