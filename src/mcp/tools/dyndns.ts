@@ -13,7 +13,7 @@ export function registerDynDNSTools(server: ToolRegistrar, client: DomeneshopCli
       description:
         "Point one or more hostnames at the given (or the caller's apparent) IP address using Domeneshop's dynamic DNS protocol. " +
         "The record type (A or AAAA) follows from the address; a missing record is created, an existing one overwritten.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         hostname: hostnameListField,
         myip: ipListField.optional(),
       }),

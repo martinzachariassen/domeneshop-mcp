@@ -283,7 +283,8 @@ in the `env` block of your client config. Only the first two are required.
 their names, because the assistant picks them for you. Arguments are validated
 before anything is sent (TTL range, URL scheme, IP addresses, the fields each
 record type requires), so a mistake comes back as an explanation, not a bare API
-error.
+error. Tools that change something refuse arguments they don't know, so a
+misspelled name is an error rather than silently ignored.
 
 > [!WARNING]
 > `update_dns_record` replaces the **whole** record: omitted fields are dropped
