@@ -58,12 +58,18 @@ describe("loadConfig", () => {
   });
 
   it("treats an empty allowlist as unset rather than as 'no tools'", () => {
-    expect(loadConfig({ ...credentials, DOMENESHOP_TOOLS: " " }).tools).toBeUndefined();
+    for (const value of [" ", ",,", " , "]) {
+      expect(loadConfig({ ...credentials, DOMENESHOP_TOOLS: value }).tools).toBeUndefined();
+    }
   });
 
   it("parses the timeout and rejects nonsense", () => {
     expect(loadConfig({ ...credentials, DOMENESHOP_TIMEOUT_MS: "5000" }).timeoutMs).toBe(5000);
-    for (const value of ["0", "-1", "1.5", "soon"]) {
+    expect(loadConfig({ ...credentials, DOMENESHOP_TIMEOUT_MS: " 2147483647 " }).timeoutMs).toBe(
+      2147483647,
+    );
+    const nonsense = ["0", "-1", "1.5", "soon", "0x10", "0b11", "1e3", "2147483648", "1e21"];
+    for (const value of nonsense) {
       expect(() => loadConfig({ ...credentials, DOMENESHOP_TIMEOUT_MS: value })).toThrow(
         ConfigError,
       );

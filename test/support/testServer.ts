@@ -11,6 +11,8 @@ export interface RecordedRequest {
 export interface TestServer {
   baseUrl: string;
   requests: RecordedRequest[];
+  /** Resolves once `count` requests have arrived, so tests need not sleep and hope. */
+  received: (count: number) => Promise<void>;
   close: () => Promise<void>;
 }
 
@@ -18,6 +20,13 @@ export type Handler = (req: IncomingMessage, res: ServerResponse, body: string) 
 
 export async function startTestServer(handler: Handler): Promise<TestServer> {
   const requests: RecordedRequest[] = [];
+  const waiters: { count: number; resolve: () => void }[] = [];
+  const wakeWaiters = (): void => {
+    for (const waiter of waiters.filter((w) => requests.length >= w.count)) {
+      waiters.splice(waiters.indexOf(waiter), 1);
+      waiter.resolve();
+    }
+  };
 
   const server: Server = createServer((req, res) => {
     const chunks: Buffer[] = [];
@@ -33,6 +42,7 @@ export async function startTestServer(handler: Handler): Promise<TestServer> {
         userAgent: req.headers["user-agent"],
         body,
       });
+      wakeWaiters();
       handler(req, res, body);
     });
   });
@@ -49,6 +59,11 @@ export async function startTestServer(handler: Handler): Promise<TestServer> {
   return {
     baseUrl: `http://127.0.0.1:${String(address.port)}`,
     requests,
+    received: (count) =>
+      new Promise<void>((resolve) => {
+        waiters.push({ count, resolve });
+        wakeWaiters();
+      }),
     close: () =>
       new Promise<void>((resolve, reject) => {
         server.close((error) => {

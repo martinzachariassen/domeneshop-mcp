@@ -1,5 +1,7 @@
 import { isIP } from "node:net";
+import { domainToASCII } from "node:url";
 import type { DNSRecord } from "../domeneshop/index.js";
+import { isUnscopedIP } from "./fields.js";
 
 /** Every writable DNS record field; `id` is read-only. */
 export const RECORD_FIELDS = [
@@ -57,6 +59,30 @@ const REQUIRED_FIELDS: Partial<Record<string, readonly (keyof DNSRecord)[]>> = {
   CAA: ["flags", "tag"],
 };
 
+const TYPES_WITH_HOSTNAME_DATA: ReadonlySet<string> = new Set([
+  "ANAME",
+  "CNAME",
+  "MX",
+  "NS",
+  "SRV",
+]);
+
+/** Underscores are allowed: CNAME targets such as `_acme-challenge.example.net` are common. */
+const LABEL = "[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?";
+const HOSTNAME_DATA = new RegExp(`^(?=.{1,253}$)${LABEL}(?:\\.${LABEL})*$`, "i");
+
+/** `.` is the RFC 7505 null MX and the SRV "service not available" target. */
+function isHostnameData(type: string, data: string): boolean {
+  if (data === "@") {
+    return true;
+  }
+  if (data === ".") {
+    return type === "MX" || type === "SRV";
+  }
+  const hasWhitespace = /\s/.test(data);
+  return !hasWhitespace && HOSTNAME_DATA.test(domainToASCII(data.replace(/\.$/, "")));
+}
+
 /**
  * Checks rules that span several fields before the request is sent, so the
  * model gets an actionable message instead of a bare API 400.
@@ -74,8 +100,13 @@ export function validateRecord(record: DNSRecord): void {
   if (type === "A" && isIP(record.data) !== 4) {
     throw new Error(`A records need an IPv4 address as data, got "${record.data}"`);
   }
-  if (type === "AAAA" && isIP(record.data) !== 6) {
+  if (type === "AAAA" && !(isIP(record.data) === 6 && isUnscopedIP(record.data))) {
     throw new Error(`AAAA records need an IPv6 address as data, got "${record.data}"`);
+  }
+  if (TYPES_WITH_HOSTNAME_DATA.has(type) && !isHostnameData(type, record.data)) {
+    throw new Error(
+      `${record.type} records need a hostname as data, e.g. 'mail.example.com', got "${record.data}"`,
+    );
   }
   if (type === "DS" && typeof record.tag !== "number") {
     throw new Error("DS records need tag as a number: the key tag of the referenced DNSKEY");

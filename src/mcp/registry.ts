@@ -1,4 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/server";
+import { ConfigError } from "../config.js";
 
 export type ToolRegistrar = Pick<McpServer, "registerTool">;
 
@@ -56,7 +57,7 @@ export function assertKnownTools(names: ReadonlyMap<string, boolean>, filter: To
   ] as const) {
     const unknown = [...(list ?? [])].filter((name) => !names.has(name));
     if (unknown.length > 0) {
-      throw new Error(
+      throw new ConfigError(
         `${variable} names unknown tool(s): ${unknown.join(", ")}. Known tools: ${[...names.keys()].sort().join(", ")}`,
       );
     }

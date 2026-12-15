@@ -11,7 +11,7 @@ const VALID: Record<string, Args> = {
   get_dns_record: { domain_id: 42, record_id: 7 },
   create_dns_record: { domain_id: 42, host: "www", type: "A", data: "192.0.2.1" },
   update_dns_record: { domain_id: 42, record_id: 7, host: "www", type: "A", data: "192.0.2.1" },
-  patch_dns_record: { domain_id: 42, record_id: 7 },
+  patch_dns_record: { domain_id: 42, record_id: 7, ttl: 3600 },
   upsert_dns_record: { domain_id: 42, host: "www", type: "A", data: "192.0.2.1" },
   delete_dns_record: { domain_id: 42, record_id: 7 },
   list_forwards: { domain_id: 42 },
@@ -83,13 +83,23 @@ const REJECTED: Case[] = [
     ["host missing", tool, withArg(tool, "host", undefined), "host"] as Case,
     ["host empty", tool, withArg(tool, "host", ""), "host"] as Case,
     ["host blank", tool, withArg(tool, "host", "   "), "host"] as Case,
+    ["host with a trailing dot", tool, withArg(tool, "host", "www."), "trailing dot"] as Case,
+    ["host '.'", tool, withArg(tool, "host", "."), "trailing dot"] as Case,
+    ["host '..'", tool, withArg(tool, "host", " .. "), "trailing dot"] as Case,
   ]),
   ...DNS_WRITE_TOOLS.flatMap((tool) => [
     ["type missing", tool, withArg(tool, "type", undefined), "type"] as Case,
     ["type unknown", tool, withArg(tool, "type", "SPF"), "type"] as Case,
     ["data missing", tool, withArg(tool, "data", undefined), "data"] as Case,
     ["data empty", tool, withArg(tool, "data", ""), "data"] as Case,
+    ["data blank", tool, withArg(tool, "data", "   "), "must not be blank"] as Case,
   ]),
+  [
+    "patch with no fields to change",
+    "patch_dns_record",
+    { domain_id: 42, record_id: 7, TTL: 120 },
+    "at least one field to change",
+  ],
   ["patch type unknown", "patch_dns_record", { ...VALID["patch_dns_record"], type: "SPF" }, "type"],
   ["patch host empty", "patch_dns_record", { ...VALID["patch_dns_record"], host: "" }, "host"],
   ["list type unknown", "list_dns_records", { domain_id: 42, type: "SPF" }, "type"],
@@ -183,6 +193,29 @@ const REJECTED: Case[] = [
     { ...VALID["create_dns_record"], data: "example.com" },
     "A records need an IPv4 address",
   ],
+  ...(
+    [
+      ["MX", "not a hostname!", { priority: 10 }],
+      ["CNAME", "two words.example.com", {}],
+      ["NS", "-ns.example.com", {}],
+      ["ANAME", "a..b.example.com", {}],
+      ["SRV", "@@", { priority: 0, weight: 0, port: 5060 }],
+      ["CNAME", ".", {}],
+    ] as const
+  ).map(
+    ([type, data, extra]): Case => [
+      `${type} with data ${data}`,
+      "create_dns_record",
+      { domain_id: 42, host: "x", type, data, ...extra },
+      "need a hostname as data",
+    ],
+  ),
+  [
+    "AAAA with an IPv6 zone id",
+    "create_dns_record",
+    { ...VALID["create_dns_record"], type: "AAAA", data: "fe80::1%eth0" },
+    "AAAA records need an IPv6 address",
+  ],
   [
     "A with IPv6",
     "update_dns_record",
@@ -206,6 +239,8 @@ const REJECTED: Case[] = [
     "-bad-.example.com",
     "a..b.example.com",
     "under_score.example.com",
+    "1",
+    "0x7f",
     `${"a".repeat(64)}.example.com`,
   ].map(
     (hostname): Case => [`hostname ${hostname}`, "update_dyndns", { hostname }, "valid hostnames"],
@@ -223,6 +258,12 @@ const REJECTED: Case[] = [
     "IPv4 or IPv6",
   ],
   [
+    "myip with an IPv6 zone id",
+    "update_dyndns",
+    { hostname: "h.example.com", myip: "fe80::1%eth0" },
+    "IPv4 or IPv6",
+  ],
+  [
     "myip with ten addresses",
     "update_dyndns",
     {
@@ -234,9 +275,19 @@ const REJECTED: Case[] = [
 ];
 
 describe("input validation", () => {
-  it("covers every tool", () => {
+  it("covers every tool", async () => {
     const tested = new Set(REJECTED.map(([, tool]) => tool));
     expect(Object.keys(VALID).filter((tool) => !tested.has(tool))).toEqual([]);
+    await withHarness(
+      (_req, res) => {
+        res.writeHead(500);
+        res.end();
+      },
+      async (harness) => {
+        const { tools } = await harness.client.listTools();
+        expect(Object.keys(VALID).sort()).toEqual(tools.map((tool) => tool.name).sort());
+      },
+    );
   });
 
   it.each(REJECTED)(
@@ -314,6 +365,15 @@ describe("input validation", () => {
       { host: "@", type: "CAA", data: "letsencrypt.org", tag: "issue", flags: 128 },
     ],
     ["AAAA with IPv6", "create_dns_record", { type: "AAAA", data: "2001:db8::1" }],
+    [
+      "CNAME to an underscore host with a trailing dot",
+      "create_dns_record",
+      { type: "CNAME", data: "_acme-challenge.example.net." },
+    ],
+    ["CNAME to an IDN", "create_dns_record", { type: "CNAME", data: "blåbær.no" }],
+    ["CNAME to the root", "create_dns_record", { type: "CNAME", data: "@" }],
+    ["a null MX", "create_dns_record", { host: "@", type: "MX", data: ".", priority: 0 }],
+    ["blank list_domains filter", "list_domains", { filter: "   " }],
     ["the '@' root host", "create_forward", { host: "@" }],
     ["frame true", "create_forward", { frame: true }],
     ["http URL", "update_forward", { url: "http://example.com/path?q=1" }],
@@ -354,7 +414,9 @@ describe("input validation", () => {
         expect(resultText(result)).not.toMatch(/validation|invalid/i);
         expect(result.isError).not.toBe(true);
         expect(harness.apiServer.requests.length).toBeGreaterThan(0);
-        expect(harness.apiServer.requests[0]?.url).not.toMatch(/[?&](type|status|myip)=(&|$)/);
+        expect(harness.apiServer.requests[0]?.url).not.toMatch(
+          /[?&](type|status|myip|domain)=(\+*)(&|$)/,
+        );
       },
     );
   });

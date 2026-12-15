@@ -65,9 +65,13 @@ jobs:
 
       # Packed once, so the tarball on npm, the one attached to the GitHub
       # Release and the one the provenance covers are the same file.
+      # prepare only installs the Git hooks for contributors; shipped, it makes
+      # npm 12 ask every user to approve a script and fails --strict-allow-scripts.
       - name: Pack the npm tarball
         id: pack
-        run: echo "tarball=$(npm pack --silent)" >> "$GITHUB_OUTPUT"
+        run: |
+          npm pkg delete scripts.prepare
+          echo "tarball=$(npm pack --silent)" >> "$GITHUB_OUTPUT"
 
       - if: steps.check.outputs.published == 'false'
         run: npm publish "./${{ steps.pack.outputs.tarball }}" --provenance --access public

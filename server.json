@@ -47,7 +47,7 @@
         },
         {
           "name": "DOMENESHOP_TIMEOUT_MS",
-          "description": "Per-request timeout in milliseconds",
+          "description": "Timeout in milliseconds for each attempt of an API request; a retry gets a fresh timeout",
           "format": "number",
           "default": "30000"
         },

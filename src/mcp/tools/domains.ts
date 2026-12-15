@@ -17,6 +17,7 @@ export function registerDomainTools(server: ToolRegistrar, client: DomeneshopCli
       inputSchema: z.object({
         filter: z
           .string()
+          .trim()
           .optional()
           .describe("only return domains whose name contains this text, e.g. '.no'"),
       }),

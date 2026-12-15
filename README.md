@@ -274,7 +274,7 @@ in the `env` block of your client config. Only the first two are required.
 | `DOMENESHOP_READ_ONLY` | No | `true` to expose only read-only tools |
 | `DOMENESHOP_TOOLS` | No | Comma-separated allowlist of tool names to expose |
 | `DOMENESHOP_DISABLED_TOOLS` | No | Comma-separated tool names to hide |
-| `DOMENESHOP_TIMEOUT_MS` | No | Per-request timeout in milliseconds (default `30000`) |
+| `DOMENESHOP_TIMEOUT_MS` | No | Timeout in milliseconds for each attempt of an API request (default `30000`); a retry gets a fresh timeout |
 | `DOMENESHOP_DEBUG` | No | `true` to log every API request to stderr |
 
 ## Tools
@@ -367,10 +367,10 @@ access, delete the token in the Domeneshop control panel.
 
 | Problem | Fix |
 | --- | --- |
-| The tools don't show up | Restart the client (most load servers only at startup), or check `/mcp` in Claude Code. Run `npx -y domeneshop-mcp --version` to confirm Node.js 22+ and npx work. If you edited a JSON config by hand, check that it is still valid. |
+| The tools don't show up | Restart the client (most load servers only at startup), or check `/mcp` in Claude Code. Run `node --version` to confirm Node.js 22+, and `npx -y domeneshop-mcp --version` to confirm npx works. If you edited a JSON config by hand, check that it is still valid. |
 | `API returned status 401` | The token or secret is wrong. Copy both again from [domeneshop.no/admin?view=api](https://www.domeneshop.no/admin?view=api). Surrounding whitespace is trimmed automatically. |
 | `API returned status 404` | The domain or record ID doesn't exist on this account. Ask the assistant to list domains or records first. |
-| Timeouts | Requests give up after 30 seconds. Idempotent requests are retried on rate limiting and temporary errors. Raise the limit with `DOMENESHOP_TIMEOUT_MS`. |
+| Timeouts | Each attempt gives up after 30 seconds. Rate-limited requests, and idempotent requests that hit a temporary error, are retried with a fresh timeout, so one tool call can take longer. Raise the limit with `DOMENESHOP_TIMEOUT_MS`. |
 | A DNS change doesn't show up | DNS is cached for the record's TTL (3600 seconds by default), so resolvers may serve the old value for up to an hour. Ask the assistant to show the record to confirm Domeneshop stored it. |
 
 For more detail, set `DOMENESHOP_DEBUG=true`. The server then logs every API

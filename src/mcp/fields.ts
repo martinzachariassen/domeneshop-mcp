@@ -20,12 +20,19 @@ export const invoiceIdField = z
   .positive()
   .describe("the invoice ID, from list_invoices");
 
-/** A non-blank host. An empty host would turn `/forwards/{host}` into the list endpoint. */
+/**
+ * A non-blank host relative to the domain. An empty host would turn
+ * `/forwards/{host}` into the list endpoint, and a trailing dot would make
+ * `www.` a different host from `www` (or `.`/`..` a path segment).
+ */
 export function hostField(description: string) {
   return z
     .string()
     .trim()
     .min(1, { message: "must not be empty; use '@' for the root" })
+    .refine((host) => !host.endsWith("."), {
+      message: "must be relative to the domain without a trailing dot, e.g. 'www' or '@'",
+    })
     .describe(description);
 }
 
@@ -70,7 +77,8 @@ const HOSTNAME =
 export function hostnameList(value: string): string[] {
   return splitList(value).map((name) => {
     const ascii = domainToASCII(name.replace(/\.$/, ""));
-    return HOSTNAME.test(ascii) ? ascii : "";
+    const isIPAddressForm = isIP(ascii) !== 0;
+    return HOSTNAME.test(ascii) && !isIPAddressForm ? ascii : "";
   });
 }
 
@@ -84,13 +92,18 @@ export const hostnameListField = z
     "the fully qualified hostname to update, e.g. 'home.example.com'; several hostnames can be updated at once by separating them with commas",
   );
 
+/** An IP address without an IPv6 zone suffix such as `%eth0`, which only means something locally. */
+export function isUnscopedIP(value: string): boolean {
+  return isIP(value) !== 0 && !value.includes("%");
+}
+
 /** Accepts "" as omitted, since some models send "" for "not set". */
 export const ipListField = z
   .string()
   .refine(
     (value) => {
       const parts = splitList(value);
-      return parts.length <= 9 && parts.every((part) => isIP(part) !== 0);
+      return parts.length <= 9 && parts.every(isUnscopedIP);
     },
     { message: "must be an IPv4 or IPv6 address, or up to 9 of them separated by commas" },
   )

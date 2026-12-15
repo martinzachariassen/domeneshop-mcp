@@ -1,3 +1,2 @@
-npx biome check --staged --write --no-errors-on-unmatched --files-ignore-unknown=true
-git update-index --again
+npx biome check --staged --no-errors-on-unmatched --files-ignore-unknown=true
 npm run typecheck

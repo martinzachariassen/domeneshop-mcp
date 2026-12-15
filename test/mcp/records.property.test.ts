@@ -57,7 +57,13 @@ const record: fc.Arbitrary<DNSRecord> = fc.oneof(
   }),
   fc.record({
     ...optionalFields,
-    type: fc.constantFrom("CNAME", "TXT", "NS", "MX", "SRV", "TLSA").chain(casings),
+    type: fc.constantFrom("ANAME", "CNAME", "NS", "MX", "SRV").chain(casings),
+    data: fc.domain(),
+    tag: fc.constant(undefined),
+  }),
+  fc.record({
+    ...optionalFields,
+    type: fc.constantFrom("TXT", "TLSA").chain(casings),
     data: fc.string(),
     tag: fc.constant(undefined),
   }),
@@ -87,6 +93,27 @@ describe("validateRecord (property-based)", () => {
         ),
         ({ type, data }) => {
           expect(() => validateRecord({ host: "@", type, data })).toThrow("address as data");
+        },
+      ),
+    );
+  });
+
+  it("rejects hostname-type data that contains whitespace", () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom("ANAME", "CNAME", "NS", "MX", "SRV"),
+        fc.domain(),
+        fc.constantFrom(" ", "\t", "\n"),
+        (type, domain, space) => {
+          const record = {
+            host: "@",
+            type,
+            data: `${domain}${space}x`,
+            priority: 0,
+            weight: 0,
+            port: 0,
+          };
+          expect(() => validateRecord(record)).toThrow("need a hostname as data");
         },
       ),
     );
