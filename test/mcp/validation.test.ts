@@ -27,6 +27,7 @@ const VALID: Record<string, Args> = {
 const DOMAIN_TOOLS = Object.keys(VALID).filter((tool) => "domain_id" in (VALID[tool] ?? {}));
 const RECORD_ID_TOOLS = Object.keys(VALID).filter((tool) => "record_id" in (VALID[tool] ?? {}));
 const DNS_WRITE_TOOLS = ["create_dns_record", "update_dns_record", "upsert_dns_record"];
+const WRITE_TOOLS = Object.keys(VALID).filter((tool) => !/^(list|get)_/.test(tool));
 const FORWARD_HOST_TOOLS = ["get_forward", "create_forward", "update_forward", "delete_forward"];
 const BAD_IDS: [string, unknown][] = [
   ["zero", 0],
@@ -97,9 +98,17 @@ const REJECTED: Case[] = [
   [
     "patch with no fields to change",
     "patch_dns_record",
-    { domain_id: 42, record_id: 7, TTL: 120 },
+    { domain_id: 42, record_id: 7 },
     "at least one field to change",
   ],
+  ...WRITE_TOOLS.map(
+    (tool): Case => [
+      "an unknown argument",
+      tool,
+      { ...VALID[tool], TTL: 120 },
+      'Unrecognized key: "TTL"',
+    ],
+  ),
   ["patch type unknown", "patch_dns_record", { ...VALID["patch_dns_record"], type: "SPF" }, "type"],
   ["patch host empty", "patch_dns_record", { ...VALID["patch_dns_record"], host: "" }, "host"],
   ["list type unknown", "list_dns_records", { domain_id: 42, type: "SPF" }, "type"],
@@ -386,6 +395,7 @@ describe("input validation", () => {
     ["empty myip", "update_dyndns", { myip: "" }],
     ["empty type filter", "list_dns_records", { type: "" }],
     ["empty status filter", "list_invoices", { status: "" }],
+    ["an unknown argument on a read tool", "list_dns_records", { TTL: 120 }],
   ])("accepts %s", async (_label, tool, extra) => {
     await withHarness(
       (req, res) => {

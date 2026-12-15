@@ -66,7 +66,7 @@ const recordFieldsShape = {
     ),
 };
 
-const recordInput = z.object({ domain_id: domainIdField, ...recordFieldsShape });
+const recordInput = z.strictObject({ domain_id: domainIdField, ...recordFieldsShape });
 
 /**
  * Reads the record back after a write so the model sees what the API
@@ -187,7 +187,7 @@ export function registerDNSTools(server: ToolRegistrar, client: DomeneshopClient
         "The current record is read first and every field you leave out keeps its stored value; " +
         "Give at least one field to change; when you change the type, give the new type's required fields too. " +
         "Prefer this over update_dns_record. Returns the stored record.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         domain_id: domainIdField,
         record_id: recordIdField.describe("the DNS record ID to change, from list_dns_records"),
         ...z.object(recordFieldsShape).partial().shape,
@@ -254,7 +254,7 @@ export function registerDNSTools(server: ToolRegistrar, client: DomeneshopClient
     "delete_dns_record",
     {
       description: "Delete a DNS record. This cannot be undone.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         domain_id: domainIdField,
         record_id: recordIdField.describe("the DNS record ID to delete, from list_dns_records"),
       }),

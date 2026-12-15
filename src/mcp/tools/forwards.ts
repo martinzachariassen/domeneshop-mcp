@@ -7,7 +7,7 @@ import type { ToolRegistrar } from "../registry.js";
 import { jsonResult, listResult, textResult } from "../result.js";
 import { toolHandler } from "../tool.js";
 
-const forwardInput = z.object({
+const forwardInput = z.strictObject({
   domain_id: domainIdField,
   host: hostField("the host/subdomain to forward, e.g. 'www' or '@' for the root"),
   url: forwardUrlField,
@@ -110,7 +110,7 @@ export function registerForwardTools(server: ToolRegistrar, client: DomeneshopCl
     "delete_forward",
     {
       description: "Delete an HTTP forward. This cannot be undone.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         domain_id: domainIdField,
         host: hostField("the host/subdomain whose forward should be deleted"),
       }),
