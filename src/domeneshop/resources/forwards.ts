@@ -115,7 +115,11 @@ function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** A host of only dots would be read as a dot-segment and send the request to another endpoint. */
 function forwardPath(domainId: number, host: string): string {
+  if (/^\.+$/.test(host)) {
+    throw new Error(`domeneshop: '${host}' is not a forward host; use '@' for the domain root`);
+  }
   return `/domains/${String(domainId)}/forwards/${encodeURIComponent(host)}`;
 }
 
