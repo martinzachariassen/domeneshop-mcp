@@ -112,6 +112,9 @@ records, the `POST /forwards/` body) is in the overlay in
 `npm run spec:update` refreshes it, and the weekly `spec-drift` workflow opens
 an issue when the published spec changes.
 
+`test/scripts/` covers `scripts/*.mjs`: each script exports its logic and runs
+only under `if (import.meta.main)`, so tests import it without side effects.
+
 Coverage thresholds are 90 % for statements, branches, functions and lines.
 Do not lower them.
 

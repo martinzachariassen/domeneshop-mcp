@@ -8,32 +8,48 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 
-const root = process.cwd();
-const staging = path.join(root, "mcpb", "build");
-const { version } = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
-const output = path.join(root, `domeneshop-mcp-${version}.mcpb`);
-const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-const npx = process.platform === "win32" ? "npx.cmd" : "npx";
+export const BUNDLE_FILES = ["package.json", "package-lock.json", "README.md", "LICENSE", "dist"];
 
-if (!existsSync(path.join(root, "dist", "index.js"))) {
-  console.error("dist/index.js is missing; run `npm run build` first.");
-  process.exit(1);
+/**
+ * Copies what the bundle needs from root into a fresh staging directory.
+ * @param {string} root
+ * @param {string} staging
+ */
+export function stageBundle(root, staging) {
+  if (!existsSync(path.join(root, "dist", "index.js"))) {
+    throw new Error("dist/index.js is missing; run `npm run build` first.");
+  }
+  rmSync(staging, { recursive: true, force: true });
+  mkdirSync(staging, { recursive: true });
+  for (const file of BUNDLE_FILES) {
+    cpSync(path.join(root, file), path.join(staging, file), { recursive: true });
+  }
+  cpSync(path.join(root, "mcpb", "manifest.json"), path.join(staging, "manifest.json"));
 }
 
-rmSync(staging, { recursive: true, force: true });
-mkdirSync(staging, { recursive: true });
-for (const file of ["package.json", "package-lock.json", "README.md", "LICENSE", "dist"]) {
-  cpSync(path.join(root, file), path.join(staging, file), { recursive: true });
+if (import.meta.main) {
+  const root = process.cwd();
+  const staging = path.join(root, "mcpb", "build");
+  const { version } = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+  const output = path.join(root, `domeneshop-mcp-${version}.mcpb`);
+  const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+  const npx = process.platform === "win32" ? "npx.cmd" : "npx";
+
+  try {
+    stageBundle(root, staging);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
+
+  const skipHuskyPrepareHook = "--ignore-scripts";
+  execFileSync(npm, ["ci", "--omit=dev", skipHuskyPrepareHook, "--no-audit", "--no-fund"], {
+    cwd: staging,
+    stdio: "inherit",
+  });
+  execFileSync(npx, ["--yes", "@anthropic-ai/mcpb@2.1.2", "pack", staging, output], {
+    stdio: "inherit",
+  });
+
+  console.log(`Built ${path.relative(root, output)}`);
 }
-cpSync(path.join(root, "mcpb", "manifest.json"), path.join(staging, "manifest.json"));
-
-const skipHuskyPrepareHook = "--ignore-scripts";
-execFileSync(npm, ["ci", "--omit=dev", skipHuskyPrepareHook, "--no-audit", "--no-fund"], {
-  cwd: staging,
-  stdio: "inherit",
-});
-execFileSync(npx, ["--yes", "@anthropic-ai/mcpb@2.1.2", "pack", staging, output], {
-  stdio: "inherit",
-});
-
-console.log(`Built ${path.relative(root, output)}`);
