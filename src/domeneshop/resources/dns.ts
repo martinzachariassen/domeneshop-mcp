@@ -92,7 +92,7 @@ function toApiRecord(record: DNSRecord): DNSRecord {
     return record;
   }
   const tag = record.tag.toLowerCase();
-  const code = CAA_TAGS.findIndex((name) => name === tag);
+  const code = (CAA_TAGS as readonly string[]).indexOf(tag);
   return code === -1 ? record : { ...record, tag: code };
 }
 
