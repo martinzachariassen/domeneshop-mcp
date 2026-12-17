@@ -133,12 +133,15 @@ they drift or if the manifest's tool list no longer matches the server. Adding
 or renaming a tool means updating `mcpb/manifest.json` too.
 
 Merging the release PR is the only manual step. `release-pr.yml` then tags
-`vX.Y.Z`, and `release.yml` publishes to npm, the MCP Registry and a GitHub
-Release (npm tarball + `.mcpb`, plus SLSA provenance from a second
-`provenance` job; OpenSSF Scorecard's Signed-Releases check reads it), then
+`vX.Y.Z`, and `release.yml` publishes to npm and the MCP Registry, attests build
+provenance for the npm tarball and the `.mcpb`, publishes a GitHub Release with both
+and the attestation bundle (`*.sigstore.json`; OpenSSF Scorecard's Signed-Releases
+check reads it), then
 runs `scripts/bump-homebrew-formula.sh`, which opens an auto-merging PR in `martinzachariassen/homebrew-tap` updating the formula's
 tarball `url` and `sha256`. The tap has no versioning of its own; never edit the
-formula by hand for a release.
+formula by hand for a release. The repository has immutable releases, so the
+release is built as a draft and published only once every file is on it; a draft
+left after a run means the job failed before publishing, and a re-run finishes it.
 
 A release is done only when the tap PR is merged and the formula's `url` points at
 the new version: check `gh pr list -R martinzachariassen/homebrew-tap` and

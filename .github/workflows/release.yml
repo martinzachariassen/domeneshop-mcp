@@ -4,10 +4,10 @@ name: Publish release
 # merged (pushing a tag by hand works too).
 # Publishes to npm using trusted publishing (OIDC, no stored token) with
 # provenance attached, publishes server.json to the MCP Registry (GitHub OIDC),
-# then creates the matching GitHub Release with the npm tarball and the Claude
-# Desktop bundle and opens a PR bumping the Homebrew formula in
-# martinzachariassen/homebrew-tap. A second job attaches SLSA build provenance
-# (multiple.intoto.jsonl) for both release files.
+# attests build provenance for the npm tarball and the Claude Desktop bundle,
+# then creates the matching GitHub Release with both files and the attestation
+# bundle and opens a PR bumping the Homebrew formula in
+# martinzachariassen/homebrew-tap.
 on:
   push:
     tags:
@@ -24,9 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the GitHub Release
-      id-token: write # npm trusted publishing and MCP Registry login
-    outputs:
-      hashes: ${{ steps.hashes.outputs.hashes }}
+      id-token: write # npm trusted publishing, MCP Registry login, attestation signing
+      attestations: write # store the build provenance attestation
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -112,17 +111,35 @@ jobs:
       - name: Build the Claude Desktop bundle
         run: npm run mcpb:build
 
-      - name: Hash the release files for provenance
-        id: hashes
-        run: |
-          echo "hashes=$(sha256sum "${{ steps.pack.outputs.tarball }}" domeneshop-mcp-*.mcpb | base64 -w0)" >> "$GITHUB_OUTPUT"
-
-      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+      # SLSA build provenance for both release files, stored by GitHub and
+      # verified with `gh attestation verify` (see SECURITY.md).
+      - name: Attest build provenance
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          generate_release_notes: true
-          files: |
+          subject-path: |
             ${{ steps.pack.outputs.tarball }}
             domeneshop-mcp-*.mcpb
+
+      # Built as a draft and published last: the repository has immutable
+      # releases, which refuse new assets once a release is out. A re-run
+      # finishes a leftover draft and leaves a published release alone.
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          if [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null)" = "false" ]; then
+            echo "Release $GITHUB_REF_NAME is already published."
+            exit 0
+          fi
+          attestation="domeneshop-mcp-${GITHUB_REF_NAME#v}.sigstore.json"
+          cp "$BUNDLE" "$attestation"
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes
+          gh release upload "$GITHUB_REF_NAME" --clobber "$TARBALL" domeneshop-mcp-*.mcpb "$attestation"
+          gh release edit "$GITHUB_REF_NAME" --draft=false
 
       # Short-lived token from a GitHub App installed only on the tap. Commits
       # the App creates through the API are signed by GitHub, which the tap's
@@ -145,18 +162,3 @@ jobs:
         run: ./scripts/bump-homebrew-formula.sh
         env:
           GH_TOKEN: ${{ steps.tap-token.outputs.token }}
-
-  # SLSA level 3 provenance for the npm tarball and the Claude Desktop bundle,
-  # uploaded to the GitHub Release as multiple.intoto.jsonl. Verify with
-  # slsa-verifier (see SECURITY.md). The generator has to be referenced by tag,
-  # not SHA: it verifies its own ref when it runs.
-  provenance:
-    needs: release
-    permissions:
-      actions: read # read the workflow run for the provenance
-      id-token: write # sign the provenance with Sigstore
-      contents: write # upload it to the GitHub Release
-    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@v2.1.0
-    with:
-      base64-subjects: ${{ needs.release.outputs.hashes }}
-      upload-assets: true
