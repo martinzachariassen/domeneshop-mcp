@@ -31,16 +31,21 @@ maintainer's machine.
   [npm provenance](https://docs.npmjs.com/generating-provenance-statements),
   so `npm audit signatures` verifies it.
 - Each [GitHub Release](https://github.com/martinzachariassen/domeneshop-mcp/releases)
-  attaches the npm tarball, the Claude Desktop bundle (`.mcpb`) and SLSA
-  level 3 provenance for both (`multiple.intoto.jsonl`). Verify a file with
-  [slsa-verifier](https://github.com/slsa-framework/slsa-verifier):
+  attaches the npm tarball and the Claude Desktop bundle (`.mcpb`), with
+  [GitHub artifact attestations](https://docs.github.com/actions/security-guides/using-artifact-attestations-to-establish-provenance-for-builds)
+  (SLSA build provenance) for both. Releases are immutable: once published,
+  their files and tag cannot change. Verify a file with the GitHub CLI:
 
   ```sh
-  slsa-verifier verify-artifact domeneshop-mcp-X.Y.Z.tgz \
-    --provenance-path multiple.intoto.jsonl \
-    --source-uri github.com/martinzachariassen/domeneshop-mcp \
-    --source-tag vX.Y.Z
+  gh attestation verify domeneshop-mcp-X.Y.Z.tgz \
+    --repo martinzachariassen/domeneshop-mcp
   ```
+
+  The release also carries the attestation bundle
+  (`domeneshop-mcp-X.Y.Z.sigstore.json`), for verifying offline with
+  `--bundle`. Releases up to v2.0.12 instead carry SLSA level 3 provenance
+  (`multiple.intoto.jsonl`) for
+  [slsa-verifier](https://github.com/slsa-framework/slsa-verifier).
 
 ## Scope notes
 
