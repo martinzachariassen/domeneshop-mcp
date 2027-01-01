@@ -250,7 +250,8 @@ describe("tool calls end-to-end", () => {
     await withHarness(
       (req, res, body) => {
         if (req.method === "GET") {
-          sendJson(res, 200, { id: 99, ttl: 3600, ...received });
+          const stored = { id: 99, ttl: 3600, ...received };
+          sendJson(res, 200, req.url?.endsWith("/dns/99") ? stored : []);
           return;
         }
         received = JSON.parse(body) as Record<string, unknown>;
@@ -273,7 +274,7 @@ describe("tool calls end-to-end", () => {
         expect(received["type"]).toBe("CAA");
         expect(received["tag"]).toBe(0);
         expect(received["flags"]).toBe(0);
-        expect(harness.apiServer.requests[1]?.url).toBe("/domains/42/dns/99");
+        expect(harness.apiServer.requests[2]?.url).toBe("/domains/42/dns/99");
         expect(result.structuredContent).toMatchObject({
           id: 99,
           type: "CAA",

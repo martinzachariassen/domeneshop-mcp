@@ -122,11 +122,13 @@ describe.skipIf(!enabled)("live Domeneshop API", () => {
         domain_id: domainId,
         host: recordHost,
         type: "TXT",
-        data: "updated by domeneshop-mcp e2e",
+        data: fetched.data,
+        ttl: 1200,
       });
       expect(upserted.structuredContent).toMatchObject({
         action: "updated",
-        record: { id: recordId, ttl: 600, data: "updated by domeneshop-mcp e2e" },
+        record: { id: recordId, ttl: 1200, data: fetched.data },
+        previous: { ttl: 600 },
       });
 
       await call("delete_dns_record", { domain_id: domainId, record_id: recordId });

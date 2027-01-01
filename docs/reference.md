@@ -55,12 +55,17 @@ what each tool reports to your app, which uses it to decide when to ask you.
 - **Changing a record:** `patch_dns_record` changes only the fields it is given.
   `update_dns_record` replaces the whole record: fields left out are dropped, and
   the TTL goes back to 3600 seconds.
+- **Old values:** tools that update or delete a record or forward return what was
+  there before, as `previous` or `deleted`.
 - **Several records of the same type:** `upsert_dns_record` refuses to guess when a
   host has more than one record of that type, which is normal for `MX` and `TXT`.
-  It lists them so the right one can be chosen.
+  It lists them so the right one can be chosen. It also refuses to replace a `TXT`
+  record with another value, since that may be your SPF record or a verification
+  code.
+- **Duplicates:** `create_dns_record` refuses a record that already exists. Another
+  value for the same host and type is fine.
 - **Checks before sending:** TTL, IP addresses, URLs and the fields each record
-  type needs are checked first. Tools that change something also reject arguments
-  they don't know.
+  type needs are checked first. Arguments a tool doesn't know are rejected.
 
 ## Record types
 
