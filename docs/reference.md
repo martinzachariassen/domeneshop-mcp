@@ -20,8 +20,22 @@ mode: for the others, [set it up by hand](clients.md#claude-desktop).
 | `DOMENESHOP_TIMEOUT_MS` | No | Timeout in milliseconds for each attempt of an API request (default `30000`); a retry gets a fresh timeout |
 | `DOMENESHOP_DEBUG` | No | `true` to log every API request to stderr |
 
-The tool settings combine: a tool must pass all of them to be available. A
-misspelled tool name stops the server at startup, so a typo can't leave a tool
+The tool settings combine: a tool must pass all of them to be available.
+
+```mermaid
+flowchart TD
+  accTitle: How the tool settings combine
+  accDescr: A tool is hidden if read-only mode is on and the tool changes something, if DOMENESHOP_TOOLS is set and does not list it, or if DOMENESHOP_DISABLED_TOOLS lists it. Otherwise it is available.
+  ro[Read-only mode on, and<br/>the tool changes something?]
+  ro -- no --> allow[DOMENESHOP_TOOLS set,<br/>and the tool not in it?]
+  allow -- no --> deny[Listed in<br/>DOMENESHOP_DISABLED_TOOLS?]
+  deny -- no --> ok([Available])
+  ro -- yes --> hidden([Hidden])
+  allow -- yes --> hidden
+  deny -- yes --> hidden
+```
+
+A misspelled tool name stops the server at startup, so a typo can't leave a tool
 exposed.
 
 ## Tools
@@ -53,16 +67,40 @@ what each tool reports to your app, which uses it to decide when to ask you.
 
 ### Good to know
 
-- **Changing a record:** `patch_dns_record` changes only the fields it is given.
-  `update_dns_record` replaces the whole record: fields left out are dropped, and
-  the TTL goes back to 3600 seconds.
+**Which tool writes a DNS record?** The assistant chooses, but this is how they
+differ:
+
+```mermaid
+flowchart LR
+  accTitle: Choosing between create, patch, update and upsert
+  accDescr: To add one more record, use create_dns_record. To change a few fields, use patch_dns_record. To replace a whole record, use update_dns_record. To make sure there is one record of a type, whether or not it exists already, use upsert_dns_record.
+  add[Add one more] --> create([create_dns_record])
+  few[Change a few fields] --> patch([patch_dns_record])
+  all[Replace a whole record] --> update([update_dns_record])
+  one[Have one of this type,<br/>new or not] --> upsert([upsert_dns_record])
+```
+
+`upsert_dns_record` looks at what is there first:
+
+```mermaid
+flowchart TD
+  accTitle: What upsert_dns_record does
+  accDescr: If the host has no record of the type, it creates one. If it has one, it updates it, unless it is a TXT record with another value. In that case, and when there are several, it refuses and lists what is there.
+  count{How many of<br/>this type?}
+  count -- none --> creates([Creates it])
+  count -- one --> txt{TXT with<br/>another value?}
+  count -- several --> refuses([Refuses, and<br/>lists them])
+  txt -- no --> updates([Updates it])
+  txt -- yes --> refuses
+```
+
+- **Fields left out:** `patch_dns_record` keeps them. `update_dns_record` drops them,
+  and the TTL goes back to 3600 seconds.
 - **Old values:** tools that update or delete a record or forward return what was
   there before, as `previous` or `deleted`.
-- **Several records of the same type:** `upsert_dns_record` refuses to guess when a
-  host has more than one record of that type, which is normal for `MX` and `TXT`.
-  It lists them so the right one can be chosen. It also refuses to replace a `TXT`
-  record with another value, since that may be your SPF record or a verification
-  code.
+- **Why `upsert_dns_record` refuses:** several records of one type are normal for `MX`
+  and `TXT`, and a `TXT` record with another value may be your SPF record or a
+  verification code. It doesn't guess which one to replace.
 - **Duplicates:** `create_dns_record` refuses a record that already exists. Another
   value for the same host and type is fine.
 - **Checks before sending:** TTL, IP addresses, URLs and the fields each record

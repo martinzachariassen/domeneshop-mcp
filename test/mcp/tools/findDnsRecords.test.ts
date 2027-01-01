@@ -6,7 +6,17 @@ import { type Handler, neverRespond, sendJson } from "#testing/testServer.js";
 const a = (id: number, host: string, data: string): DNSRecord => ({ id, host, type: "A", data });
 const txt = (id: number, data: string): DNSRecord => ({ id, host: "@", type: "TXT", data });
 
+const cname = (id: number, data: string): DNSRecord => ({ id, host: "x", type: "CNAME", data });
+const SPELLINGS: DNSRecord[] = [
+  cname(1, "mail.example.net"),
+  { id: 2, host: "@", type: "AAAA", data: "2001:db8::1" },
+  cname(3, "xn--blbr-roah.no"),
+  txt(4, '"abc" "def"'),
+  a(5, "a", "192.0.20.1"),
+];
+
 const ZONES: Record<number, DNSRecord[]> = {
+  4: SPELLINGS,
   1: [a(10, "www", "192.0.2.1"), txt(11, "v=spf1 include:_spf.Example.net ~all")],
   2: [a(20, "WWW", "198.51.100.1"), a(21, "api", "192.0.2.1")],
   3: [a(30, "www", "192.0.2.1")],
@@ -57,6 +67,21 @@ describe("find_dns_records", () => {
       const { records, ...rest } = result.structuredContent as { records: DNSRecord[] };
       expect(records.map((record) => record.id)).toEqual(ids);
       expect(rest).toEqual({ domains_searched: 3, failed: [] });
+    });
+  });
+
+  it.each<[string, string, number[]]>([
+    ["a hostname with a final dot", "mail.example.net.", [1]],
+    ["an IPv6 address written in full", "2001:DB8:0:0:0:0:0:1", [2]],
+    ["a name with Norwegian letters stored in ASCII form", "blåbær.no", [3]],
+    ["text split over several chunks", "abcdef", [4]],
+    ["the start of a network, without widening it", "192.0.2.", []],
+  ])("finds %s", async (_label, data, ids) => {
+    await withHarness(account({ domains: [{ id: 4, domain: "four.no" }] }), async (harness) => {
+      const result = await harness.client.callTool(find({ data }));
+
+      const { records } = result.structuredContent as { records: DNSRecord[] };
+      expect(records.map((record) => record.id)).toEqual(ids);
     });
   });
 

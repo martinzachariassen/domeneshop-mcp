@@ -17,6 +17,8 @@ npm run spec:check # compare Domeneshop's published OpenAPI spec with the fixtur
 npm run build      # tsc -> dist
 npm run banner:build  # regenerate the README banners (.github/assets)
 npm run banner:check  # fail if they are stale or over the size budget; CI runs it
+npm run diagrams:build  # regenerate the SVG diagrams (.github/assets/diagram-*)
+npm run diagrams:check  # fail if they are stale; CI runs it
 npm run demo:build   # re-record the README demo GIF (needs vhs, ffmpeg and a logged-in Claude Code)
 ```
 
@@ -60,7 +62,10 @@ Norwegian: a quick start for Claude Desktop only. Update it when those steps cha
 and keep everything else in English. `test/distribution.test.ts` checks
 that `reference.md` lists every tool and environment variable, that the install
 links in the README are valid, and that links between the documents resolve. Never
-say that the server asks before a change: that is up to the client.
+say that the server asks before a change: that is up to the client. Diagrams are
+Mermaid in `docs/` and `CONTRIBUTING.md`, with `accTitle` and `accDescr`, and generated
+SVG (`scripts/build-diagrams.mjs`) in the README, since npm shows no Mermaid. When
+behaviour changes, update the diagrams that show it.
 
 ## Conventions
 

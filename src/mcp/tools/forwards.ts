@@ -6,6 +6,7 @@ import { deletedForwardOutput, forwardOutput, replacedForwardOutput } from "../o
 import type { ToolRegistrar } from "../registry.js";
 import { jsonResult, listResult } from "../result.js";
 import { toolHandler } from "../tool.js";
+import { keepingOldValues } from "../uncertainWrite.js";
 import { inTurn } from "../writeQueue.js";
 
 const forwardInput = z.strictObject({
@@ -65,12 +66,14 @@ export function registerForwardTools(server: ToolRegistrar, client: DomeneshopCl
       ...additive("Create HTTP forward"),
     },
     toolHandler(async ({ domain_id, host, url, frame }, { signal }) => {
-      const created = await client.forwards.create(
-        domain_id,
-        { host, url, frame: frame ?? false },
-        { signal },
-      );
-      return jsonResult(created);
+      return inTurn(client, domain_id, signal, async () => {
+        const created = await client.forwards.create(
+          domain_id,
+          { host, url, frame: frame ?? false },
+          { signal },
+        );
+        return jsonResult(created);
+      });
     }),
   );
 
@@ -88,11 +91,9 @@ export function registerForwardTools(server: ToolRegistrar, client: DomeneshopCl
     toolHandler(async ({ domain_id, host, url, frame }, { signal }) => {
       return inTurn(client, domain_id, signal, async () => {
         const previous = await client.forwards.get(domain_id, host, { signal });
-        const updated = await client.forwards.update(
-          domain_id,
-          host,
-          { host, url, frame: frame ?? previous.frame ?? false },
-          { signal },
+        const forward = { host, url, frame: frame ?? previous.frame ?? false };
+        const updated = await keepingOldValues(previous, () =>
+          client.forwards.update(domain_id, host, forward, { signal }),
         );
         return jsonResult({ ...updated, previous });
       });
@@ -114,7 +115,7 @@ export function registerForwardTools(server: ToolRegistrar, client: DomeneshopCl
     toolHandler(async ({ domain_id, host }, { signal }) => {
       return inTurn(client, domain_id, signal, async () => {
         const deleted = await client.forwards.get(domain_id, host, { signal });
-        await client.forwards.delete(domain_id, host, { signal });
+        await keepingOldValues(deleted, () => client.forwards.delete(domain_id, host, { signal }));
         const message = `Forward for host '${host}' deleted from domain ${String(domain_id)}.`;
         return jsonResult({ message, deleted });
       });
