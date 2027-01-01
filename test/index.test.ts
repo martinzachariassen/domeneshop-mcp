@@ -102,6 +102,33 @@ describe("CLI entry point", () => {
     }
   }, 15000);
 
+  it.each([
+    ["legacy", "2025-11-25"],
+    ["auto", "2026-07-28"],
+  ] as const)(
+    "serves a %s client over stdio with MCP %s",
+    async (mode, version) => {
+      const transport = new StdioClientTransport({
+        command: tsxBin,
+        args: [cliPath],
+        env: { DOMENESHOP_API_TOKEN: "token", DOMENESHOP_API_SECRET: "secret" },
+        stderr: "pipe",
+      });
+      const client = new Client(
+        { name: "cli-test", version: "1.0.0" },
+        { versionNegotiation: { mode } },
+      );
+      await client.connect(transport);
+      try {
+        expect(client.getNegotiatedProtocolVersion()).toBe(version);
+        expect((await client.listTools()).tools.length).toBeGreaterThan(0);
+      } finally {
+        await client.close();
+      }
+    },
+    15000,
+  );
+
   it("shuts down cleanly on SIGTERM", async () => {
     const child = spawn(tsxBin, [cliPath], {
       env: {
