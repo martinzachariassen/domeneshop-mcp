@@ -14,6 +14,7 @@ const ALL_TOOLS = [
   "patch_dns_record",
   "upsert_dns_record",
   "delete_dns_record",
+  "check_email_dns",
   "list_forwards",
   "get_forward",
   "create_forward",
@@ -33,7 +34,7 @@ function requireTool(tools: Map<string, Tool>, name: string): Tool {
 }
 
 describe("createServer", () => {
-  it("registers one tool per Domeneshop API operation, plus the DNS helpers", async () => {
+  it("registers one tool per Domeneshop API operation, plus the DNS and email helpers", async () => {
     await withHarness(
       (_req, res) => {
         res.writeHead(200);
@@ -60,6 +61,7 @@ describe("createServer", () => {
           "get_domain",
           "list_dns_records",
           "get_dns_record",
+          "check_email_dns",
           "list_forwards",
           "get_forward",
           "list_invoices",

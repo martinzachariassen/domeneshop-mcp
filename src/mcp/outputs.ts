@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CHECK_STATUSES, EMAIL_CHECKS } from "./emailDns.js";
 
 /**
  * Output schemas for the tools' `structuredContent`. Only fields the API
@@ -51,4 +52,19 @@ export const invoiceOutput = z.looseObject({
   paid_date: z.string().nullable().optional(),
   status: z.string().optional(),
   url: z.string().optional(),
+});
+
+export const emailDnsOutput = z.looseObject({
+  domain: z.string(),
+  dns_managed_here: z.boolean(),
+  nameservers: z.array(z.string()),
+  note: z.string(),
+  checks: z.array(
+    z.looseObject({
+      check: z.enum(EMAIL_CHECKS),
+      status: z.enum(CHECK_STATUSES),
+      message: z.string(),
+      records: z.array(dnsRecordOutput),
+    }),
+  ),
 });

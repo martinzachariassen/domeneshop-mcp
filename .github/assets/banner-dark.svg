@@ -244,7 +244,7 @@
     <rect width="528" height="392" rx="4" fill="#1b1c20" stroke="#e9ebef" stroke-width="1.5"/>
     <text x="22" y="30" font-size="13" letter-spacing="2.4" fill="#9b9ea5">ASSISTANT SESSION</text>
     <text x="506" y="30" text-anchor="end" font-size="13" letter-spacing="2.4" fill="#a29aff" class="statusConnected"><tspan class="live">●</tspan> CONNECTED</text>
-    <text x="506" y="30" text-anchor="end" font-size="13" letter-spacing="2.4" fill="#ec6d3d" class="statusReadOnly" opacity="0"><tspan class="live">●</tspan> READ-ONLY · 8 TOOLS</text>
+    <text x="506" y="30" text-anchor="end" font-size="13" letter-spacing="2.4" fill="#ec6d3d" class="statusReadOnly" opacity="0"><tspan class="live">●</tspan> READ-ONLY · 9 TOOLS</text>
     <line x1="0" y1="46" x2="528" y2="46" stroke="#e9ebef" stroke-width="1.5"/>
 
     <g clip-path="url(#feed-clip)">
@@ -314,6 +314,6 @@
   </g>
   <g transform="translate(1029.6 566)">
     <rect width="178.4" height="30" rx="4" fill="none" stroke="#2e3034" stroke-width="1.5"/>
-    <text x="90.0" y="20" text-anchor="middle" class="mono" font-size="13" letter-spacing="1.6" fill="#cfd1d5">17 TOOLS · STDIO</text>
+    <text x="90.0" y="20" text-anchor="middle" class="mono" font-size="13" letter-spacing="1.6" fill="#cfd1d5">18 TOOLS · STDIO</text>
   </g>
 </svg>

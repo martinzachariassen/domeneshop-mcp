@@ -19,6 +19,7 @@ language. Works with Claude, Cursor, VS Code, Codex and any other
 [MCP](https://modelcontextprotocol.io) client.
 
 > "Set up email for example.no"<br>
+> "Is email set up correctly for example.no?"<br>
 > "Point blog.example.no at 203.0.113.10"<br>
 > "Which of my domains renew this year?"
 
@@ -73,6 +74,7 @@ treat them like a password.
 | DNS | "Show every DNS record for example.no" |
 | DNS | "Lower the TTL on the www record for example.no to 5 minutes" |
 | DNS | "Add the TXT record Google gave me for domain verification" |
+| Email | "Are MX, SPF, DKIM and DMARC right on all my domains?" |
 | Forwarding | "Forward old.example.no to https://example.no" |
 | Dynamic DNS | "Update home.example.no to my current IP" |
 | Invoices | "List my unpaid Domeneshop invoices" |
@@ -279,8 +281,9 @@ in the `env` block of your client config. Only the first two are required.
 
 ## Tools
 
-17 tools cover every operation the Domeneshop API offers. You don't need to know
-their names, because the assistant picks them for you. Arguments are validated
+18 tools cover every operation the Domeneshop API offers, plus an email DNS
+check. You don't need to know their names, because the assistant picks them for
+you. Arguments are validated
 before anything is sent (TTL range, URL scheme, IP addresses, the fields each
 record type requires), so a mistake comes back as an explanation, not a bare API
 error. Tools that change something refuse arguments they don't know, so a
@@ -310,6 +313,7 @@ decide what to run without asking.
 | | `patch_dns_record` | Overwrites | Change only the given fields of a record |
 | | `upsert_dns_record` | Overwrites | Update the single record for a host and type, or create it if there is none |
 | | `delete_dns_record` | Deletes | Delete a record |
+| Email | `check_email_dns` | Read-only | Check a domain's stored MX, SPF, DKIM and DMARC records and explain what is missing or wrong; does not query public DNS |
 | Forwarding | `list_forwards` | Read-only | List a domain's HTTP forwards |
 | | `get_forward` | Read-only | Get the forward for one host |
 | | `create_forward` | Adds | Create a forward to an `http://`, `https://` or `ftp://` URL |
@@ -347,7 +351,7 @@ matching family, and the numeric fields are range-checked.
 > Domeneshop has no scoped tokens: a token can do everything your account can.
 > Limit what the assistant can do by limiting which tools the server exposes.
 
-- **Read-only mode**: `DOMENESHOP_READ_ONLY=true` exposes only the eight
+- **Read-only mode**: `DOMENESHOP_READ_ONLY=true` exposes only the nine
   read-only tools. This is a good default for trying the server out.
 - **Allowlist**: `DOMENESHOP_TOOLS=list_domains,list_dns_records,patch_dns_record`
   exposes exactly those tools.
