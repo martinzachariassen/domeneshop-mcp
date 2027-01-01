@@ -20,7 +20,8 @@ npm run banner:check  # fail if they are stale or over the size budget; CI runs 
 npm run demo:build   # re-record the README demo GIF (needs vhs, ffmpeg and a logged-in Claude Code)
 ```
 
-CI runs typecheck, lint, `format:check`, `test:coverage` and build on Node 22/24/26. A Husky
+CI runs typecheck, lint, `format:check`, `test:coverage` and build on Node 22/24/26, and the tests and bundle
+build on Windows. A Husky
 pre-commit hook runs `biome check` on staged files plus a full typecheck.
 
 ## Layout
@@ -148,7 +149,9 @@ they drift or if the manifest's tool list no longer matches the server. Adding
 or renaming a tool means updating `mcpb/manifest.json` too.
 
 Merging the release PR is the only manual step. `release-pr.yml` then tags
-`vX.Y.Z`, and `release.yml` publishes to npm and the MCP Registry, attests build
+`vX.Y.Z`, and `release.yml` takes over in two jobs: `build` tests and packs without
+write access, and `publish`, which never runs `npm ci`, handles the finished files. It
+publishes to npm and the MCP Registry, attests build
 provenance for the npm tarball and the `.mcpb`, publishes a GitHub Release with both
 and the attestation bundle (`*.sigstore.json`; OpenSSF Scorecard's Signed-Releases
 check reads it), then
@@ -164,7 +167,8 @@ the new version: check `gh pr list -R martinzachariassen/homebrew-tap` and
 tap's macOS test-bot, so this can take a few minutes. If `release.yml` fails (the
 MCP Registry step can outlast npm propagation), re-run the failed job with
 `gh run rerun <id> --failed`: the npm, Registry and tap steps skip what is already
-done. Never bump the formula by hand.
+done. Never bump the formula by hand. When bumping `MCP_PUBLISHER_VERSION`, update
+`MCP_PUBLISHER_SHA256` with it.
 
 Both workflows write with a token from one GitHub App installed on both repos
 (`HOMEBREW_APP_CLIENT_ID` variable + `HOMEBREW_APP_PRIVATE_KEY` secret), not

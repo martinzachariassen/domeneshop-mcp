@@ -1,0 +1,2 @@
+# Tests and Biome compare file contents, so Windows must not check out CRLF.
+* text=auto eol=lf
