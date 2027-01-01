@@ -1,5 +1,39 @@
 # domeneshop-mcp
 
+## 2.1.0
+
+### Minor Changes
+
+- [#138](https://github.com/martinzachariassen/domeneshop-mcp/pull/138) [`1ca4ecf`](https://github.com/martinzachariassen/domeneshop-mcp/commit/1ca4ecfacbb66cc9006caa4f1253d2fedd3f8aa5) Thanks [@martinzachariassen](https://github.com/martinzachariassen)! - Add `check_email_dns`, a read-only tool that checks a domain's MX, SPF, DKIM and DMARC records and explains what is missing or wrong.
+
+- [#144](https://github.com/martinzachariassen/domeneshop-mcp/pull/144) [`e68531d`](https://github.com/martinzachariassen/domeneshop-mcp/commit/e68531d52a9bb386a18fefd3996323f3ce61bafa) Thanks [@martinzachariassen](https://github.com/martinzachariassen)! - Add `find_dns_records`, a read-only tool that searches the DNS records of every domain by value, host or type, for example to find everything that points to an old IP address.
+
+- [#145](https://github.com/martinzachariassen/domeneshop-mcp/pull/145) [`712977f`](https://github.com/martinzachariassen/domeneshop-mcp/commit/712977f20528dd73e2b5dc94cb6f450472e8e649) Thanks [@martinzachariassen](https://github.com/martinzachariassen)! - Support the MCP version 2026-07-28. Apps that use an older version work as before.
+
+- [#142](https://github.com/martinzachariassen/domeneshop-mcp/pull/142) [`f9dfc3b`](https://github.com/martinzachariassen/domeneshop-mcp/commit/f9dfc3b6f91b1f108b19d4f89462defd644673ba) Thanks [@martinzachariassen](https://github.com/martinzachariassen)! - Changes to DNS records and forwards are safer and can be reversed:
+  
+  - Tools that update or delete a DNS record or forward return the old values, as `previous` or `deleted`. If the API fails without confirming the change, the error has them.
+  - `upsert_dns_record` no longer replaces a `TXT` record that holds another value, such as an SPF record. It points to `patch_dns_record` and `create_dns_record` instead.
+  - `create_dns_record` refuses a record that already exists.
+  - Simultaneous changes to the DNS records and forwards of one domain run one at a time, so they no longer undo each other or create duplicates.
+  - Errors say when a create may have gone through anyway, and how long to wait when the API asks for more than 30 seconds.
+  - Read tools reject unknown arguments instead of ignoring them.
+
+### Patch Changes
+
+- [#139](https://github.com/martinzachariassen/domeneshop-mcp/pull/139) [`481b8be`](https://github.com/martinzachariassen/domeneshop-mcp/commit/481b8be8c083cf8477b600f4278d964346775ca0) Thanks [@martinzachariassen](https://github.com/martinzachariassen)! - `--help` now says that an AI app normally starts the program, and links to the setup guide.
+
+- [#148](https://github.com/martinzachariassen/domeneshop-mcp/pull/148) [`e4972d7`](https://github.com/martinzachariassen/domeneshop-mcp/commit/e4972d7e08a4975b229df92ca00f3a4e57d5b656) Thanks [@martinzachariassen](https://github.com/martinzachariassen)! - Updated setup guides for VS Code (Copilot), ChatGPT and Codex, Cursor and Devin Desktop, and a short guide in Norwegian. The Claude Desktop extension now has an icon and links to its privacy information. The VS Code install button is gone: Copilot in VS Code does not accept the setup it made.
+
+- [#152](https://github.com/martinzachariassen/domeneshop-mcp/pull/152) [`05a7265`](https://github.com/martinzachariassen/domeneshop-mcp/commit/05a72650c8049e6708a287ec74b029bf7c0abf4d) Thanks [@martinzachariassen](https://github.com/martinzachariassen)! - Fixes for problems found by running every tool against the live Domeneshop API:
+  
+  - Text with letters such as `æ`, `ø` and `å` in `TXT` records and forwards is read correctly. Before, changing such a record damaged its text, even when only the TTL changed.
+  - `update_dyndns` works with IPv6 addresses, several addresses and several hostnames. Before, these failed with "Not found".
+  - `ANAME` on a subdomain is refused with advice to use `CNAME`, since Domeneshop only accepts it on the domain itself.
+  - The description of `update_dns_record` no longer says that leaving out `ttl` resets it to 3600. The stored value is kept.
+
+- [#143](https://github.com/martinzachariassen/domeneshop-mcp/pull/143) [`03e632a`](https://github.com/martinzachariassen/domeneshop-mcp/commit/03e632af5ec6f3b755120562646f7a8ee4b22ae4) Thanks [@martinzachariassen](https://github.com/martinzachariassen)! - `patch_dns_record` and `update_dns_record` now say that the host and type of a DNS record cannot be changed, and to delete the record and create a new one. Before, the API refused with an error about forwards. Changing a record also works when its host is written with other capitals or with `æ`, `ø` or `å`.
+
 ## 2.0.12
 
 ### Patch Changes
