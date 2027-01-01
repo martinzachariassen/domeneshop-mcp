@@ -23,23 +23,23 @@ Set WaitTimeout 90s
 
 Hide
 Type `export REPO=$PWD PS1='> '; mkdir -p /tmp/domeneshop-demo; cd /tmp/domeneshop-demo; clear` Enter
-Type `claude --model haiku --setting-sources project --settings "{\"spinnerTipsEnabled\":false}" --strict-mcp-config --tools "" --permission-mode manual --append-system-prompt "Answer in at most four short lines. No tables, no follow-up questions." --allowedTools mcp__domeneshop__list_domains mcp__domeneshop__check_email_dns --mcp-config "{\"mcpServers\":{\"domeneshop\":{\"command\":\"$REPO/node_modules/.bin/tsx\",\"args\":[\"$REPO/scripts/demo-server.mjs\"]}}}"` Enter
+Type `claude --model haiku --setting-sources project --settings "{\"spinnerTipsEnabled\":false}" --strict-mcp-config --tools "" --permission-mode manual --append-system-prompt "Answer in at most two short lines, without follow-up questions. Show DNS records as a compact table with host, type and value, and nothing else." --allowedTools mcp__domeneshop__list_domains mcp__domeneshop__list_dns_records --mcp-config "{\"mcpServers\":{\"domeneshop\":{\"command\":\"$REPO/node_modules/.bin/tsx\",\"args\":[\"$REPO/scripts/demo-server.mjs\"]}}}"` Enter
 Wait+Screen /manual mode on/
 Sleep 1s
 Show
 
 Sleep 500ms
-Type "Is email set up correctly for example.no?"
-Sleep 300ms
-Enter
-Wait+Screen /done [0-9]/
-Sleep 4s
-
-Type "Fix it. Send reports to post@example.no"
+Type "Point blog.example.no to my GitHub Pages site, your-name.github.io"
 Sleep 300ms
 Enter
 Wait+Screen /Do you want to proceed/
 Sleep 3s
 Enter
-Wait+Screen /p=none(.|\n)*Fix it(.|\n)*done [0-9]/
-Sleep 4s
+Wait+Screen /done [0-9]/
+Sleep 3s
+
+Type "Show all DNS records for example.no"
+Sleep 300ms
+Enter
+Wait+Screen /Show all(.|\n)*done [0-9]/
+Sleep 5s

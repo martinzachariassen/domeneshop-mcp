@@ -1,7 +1,7 @@
 /**
  * The MCP server behind the README demo (`scripts/demo.tape`): the real CLI,
  * pointed at an in-memory stand-in for the Domeneshop API. It holds one domain,
- * example.no, whose email setup lacks only DMARC. No account or token is involved.
+ * example.no, with a website and email. No account or token is involved.
  *
  * Run it with tsx, since it starts the server from source.
  */

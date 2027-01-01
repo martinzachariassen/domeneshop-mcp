@@ -109,7 +109,7 @@
     },
     {
       "name": "update_forward",
-      "description": "Replace an HTTP forward"
+      "description": "Change where an HTTP forward points"
     },
     {
       "name": "delete_forward",

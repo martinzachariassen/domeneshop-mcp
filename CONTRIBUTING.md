@@ -1,37 +1,46 @@
 # Contributing
 
-Issues and pull requests are welcome.
+Thanks for helping out. Fixing a typo, improving an explanation and reporting a
+bug are as welcome as code. For a larger change, please
+[open an issue](https://github.com/martinzachariassen/domeneshop-mcp/issues/new/choose)
+first, so we can agree on the direction.
 
-## Setup
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Get started
+
+You need [Node.js](https://nodejs.org) 22 or newer. You don't need a Domeneshop
+account: the tests run against a local stand-in for the API.
 
 ```sh
+git clone https://github.com/martinzachariassen/domeneshop-mcp.git
+cd domeneshop-mcp
 npm install
+npm test
 ```
 
-This also installs a Git pre-commit hook (via Husky) that runs Biome on
-staged files and type-checks the project before each commit.
+If the tests pass, you are ready. To send a change, fork the repository, make the
+change on a branch and open a pull request. The template has a short checklist.
 
-## Workflow
+## Everyday commands
 
 ```sh
-npm run dev          # run the server from source with tsx
-npm run typecheck    # type-check without emitting
-npm run lint         # lint with Biome
-npm run format       # format with Biome
-npm test             # run the test suite (vitest)
-npm run test:coverage # with the 90 % coverage thresholds CI enforces
-npm run build        # compile to ./dist
+npm test               # run the tests
+npm run check          # lint and format, fixing what it can
+npm run typecheck      # check the types
+npm run test:coverage  # tests, with the 90 % coverage CI requires
+npm run build          # compile to ./dist
 ```
 
-Please keep `npm run typecheck`, `npm run lint` and `npm test` clean on
-anything you touch — CI checks all three, plus formatting and a build, on
-every push and pull request.
+A Git hook runs Biome on the files you commit, and checks the types. CI runs the
+checks above on Node.js 22, 24 and 26, and also checks that the README banner is up
+to date, that the package and the Claude Desktop bundle build, and that no
+dependency has a known serious vulnerability.
 
-The tests stub the Domeneshop API with a local `node:http` server and drive the
-MCP server over an in-memory transport, so they need no credentials and make no
-network calls.
+`npm run dev` starts the server from source. It needs `DOMENESHOP_API_TOKEN` and
+`DOMENESHOP_API_SECRET`, and then waits for an MCP client on stdin.
 
-## Project layout
+## Where things are
 
 ```
 src/
@@ -45,60 +54,93 @@ test/
   contract/         Client and tools checked against Domeneshop's OpenAPI spec
   e2e/              Opt-in tests against the live API
   support/          Test server and MCP harness helpers
-scripts/            Release, bundle and spec-sync scripts
+docs/               User documentation, linked from the README
+scripts/            Release, bundle, spec-sync, banner and demo scripts
 ```
 
-Domeneshop API behaviour that the published spec leaves out is collected in
-[docs/api-notes.md](docs/api-notes.md).
+[How it works](docs/how-it-works.md) explains the whole picture, and the
+[API notes](docs/api-notes.md) collect what Domeneshop's published spec leaves out.
 
-## Testing against the Domeneshop API
+## Writing documentation
 
-`test/contract/` validates every request and response against Domeneshop's
-OpenAPI spec, stored in `test/contract/domeneshop-openapi.json`. To check
-whether the published spec has changed, or to refresh the stored copy:
+The README is for someone who has never heard of MCP: keep it short, and put
+details in `docs/`. Use everyday words, and explain a technical term the first
+time. The README is also shown on npm, so its links and images must be absolute
+URLs. A test checks that links between the documents work, and that
+`docs/reference.md` lists every tool and setting.
+
+## Describe your change for the changelog
+
+If users will notice the change (a new tool, a fix, different behaviour), run this
+and commit the file it creates:
+
+```sh
+npx changeset
+```
+
+Choose *patch* for a fix, *minor* for something new, or *major* if existing setups
+will break. Changes to tests, CI or documentation don't need one.
+
+## Less common tasks
+
+<details>
+<summary>Check against Domeneshop's API specification</summary>
+
+`test/contract/` validates every request and response against Domeneshop's OpenAPI
+spec, stored in `test/contract/domeneshop-openapi.json`. To see whether the
+published spec has changed, or to refresh the stored copy:
 
 ```sh
 npm run spec:check
 npm run spec:update
 ```
 
-To test against the live API, use credentials for an account with a domain you
-can experiment on. The suite reads the account and creates, changes and
-deletes a temporary `_mcp-e2e-*` TXT record and `mcp-e2e-*` forward on that
-domain:
+</details>
+
+<details>
+<summary>Test against the live API</summary>
+
+Use an account with a domain you can experiment on. The suite reads the account,
+and creates, changes and deletes a temporary `_mcp-e2e-*` TXT record and
+`mcp-e2e-*` forward on that domain. Without these variables it is skipped.
 
 ```sh
 DOMENESHOP_E2E_TOKEN=... DOMENESHOP_E2E_SECRET=... DOMENESHOP_E2E_DOMAIN_ID=123 \
   npm run test:e2e
 ```
 
-Without those variables the suite is skipped.
+</details>
 
-## Re-recording the README demo
+<details>
+<summary>Re-record the README demo</summary>
 
 `.github/assets/demo.gif` is a recording of a real Claude Code session against
-`scripts/demo-server.mjs`, an in-memory stand-in for the Domeneshop API, so it
-needs no Domeneshop account. With [VHS](https://github.com/charmbracelet/vhs),
-ffmpeg and a logged-in Claude Code installed:
+`scripts/demo-server.mjs`, an in-memory stand-in for the Domeneshop API. With
+[VHS](https://github.com/charmbracelet/vhs), ffmpeg and a logged-in Claude Code
+installed:
 
 ```sh
 npm run demo:build
 ```
 
 The first time, run `claude` in `/tmp/domeneshop-demo` and accept the trust
-prompt. The assistant words its answers differently each time, so look through
-the GIF before committing it, and check that it shows nothing personal.
+prompt. The assistant words its answers differently each time, so look through the
+GIF before committing it, and check that it shows nothing personal.
 
-## Changelog entries
+</details>
 
-This project uses [Changesets](https://github.com/changesets/changesets) to
-generate `CHANGELOG.md` and version bumps. If your change is
-user-facing (a new tool, a fix, a behavior change), add a changeset:
+<details>
+<summary>Release a new version (maintainers)</summary>
+
+While changesets are pending on `main`, a "chore: release" pull request is kept
+open. It bumps the version and updates `CHANGELOG.md`. Merging it is the only
+manual step: the new version is then tagged and published to npm, the MCP Registry,
+GitHub Releases and Homebrew.
+
+If the automatic tag ever fails, tag by hand:
 
 ```sh
-npx changeset
+git tag vX.Y.Z && git push --tags
 ```
 
-Follow the prompts and commit the generated file in `.changeset/` along with
-your change. See `.changeset/README.md` for details on how releases consume
-these files.
+</details>

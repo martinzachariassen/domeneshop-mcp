@@ -1,0 +1,89 @@
+# Reference
+
+All settings, tools and record types. You don't need to know the tool names to
+use the server, because the assistant picks them for you.
+
+## Settings
+
+Settings are environment variables. Put them in the `env` block of your app's
+config, or pass them with `--env` in Claude Code and Codex. Only the first two are
+required. The Claude Desktop bundle has only the token, the secret and read-only
+mode: for the others, [set it up by hand](clients.md#claude-desktop).
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `DOMENESHOP_API_TOKEN` | Yes | API token from the Domeneshop control panel |
+| `DOMENESHOP_API_SECRET` | Yes | The matching API secret |
+| `DOMENESHOP_READ_ONLY` | No | `true` to expose only read-only tools |
+| `DOMENESHOP_TOOLS` | No | Comma-separated allowlist of tool names to expose |
+| `DOMENESHOP_DISABLED_TOOLS` | No | Comma-separated tool names to hide |
+| `DOMENESHOP_TIMEOUT_MS` | No | Timeout in milliseconds for each attempt of an API request (default `30000`); a retry gets a fresh timeout |
+| `DOMENESHOP_DEBUG` | No | `true` to log every API request to stderr |
+
+The tool settings combine: a tool must pass all of them to be available. A
+misspelled tool name stops the server at startup, so a typo can't leave a tool
+exposed.
+
+## Tools
+
+There are 18 tools: 9 that only read, and 9 that change something. **Access** is
+what each tool reports to your app, which uses it to decide when to ask you.
+
+| Area | Tool | Access | Description |
+| --- | --- | --- | --- |
+| Domains | `list_domains` | Read-only | List all domains on the account, optionally filtered by name |
+| | `get_domain` | Read-only | Get a single domain by its Domeneshop domain ID |
+| DNS | `list_dns_records` | Read-only | List a domain's records, optionally filtered by host and type |
+| | `get_dns_record` | Read-only | Get a single record by ID |
+| | `create_dns_record` | Adds | Create a record and return it as stored |
+| | `update_dns_record` | Overwrites | Replace a whole record (see [Good to know](#good-to-know)) |
+| | `patch_dns_record` | Overwrites | Change only the given fields of a record |
+| | `upsert_dns_record` | Overwrites | Update the single record for a host and type, or create it if there is none |
+| | `delete_dns_record` | Deletes | Delete a record |
+| Email | `check_email_dns` | Read-only | Check a domain's stored MX, SPF, DKIM and DMARC records and explain what is missing or wrong; does not query public DNS |
+| Forwarding | `list_forwards` | Read-only | List a domain's HTTP forwards |
+| | `get_forward` | Read-only | Get the forward for one host |
+| | `create_forward` | Adds | Create a forward to an `http://`, `https://` or `ftp://` URL |
+| | `update_forward` | Overwrites | Update a forward's destination or frame setting; an omitted `frame` keeps its stored value |
+| | `delete_forward` | Deletes | Delete a forward |
+| Dynamic DNS | `update_dyndns` | Overwrites | Point one or more comma-separated hostnames at up to nine IPv4/IPv6 addresses, or at the caller's apparent IP; creates the record if missing |
+| Invoices | `list_invoices` | Read-only | List invoices from the past three years, optionally filtered by status |
+| | `get_invoice` | Read-only | Get a single invoice |
+
+### Good to know
+
+- **Changing a record:** `patch_dns_record` changes only the fields it is given.
+  `update_dns_record` replaces the whole record: fields left out are dropped, and
+  the TTL goes back to 3600 seconds.
+- **Several records of the same type:** `upsert_dns_record` refuses to guess when a
+  host has more than one record of that type, which is normal for `MX` and `TXT`.
+  It lists them so the right one can be chosen.
+- **Checks before sending:** TTL, IP addresses, URLs and the fields each record
+  type needs are checked first. Tools that change something also reject arguments
+  they don't know.
+
+## Record types
+
+| Type | Fields beyond `host`, `data` and `ttl` |
+| --- | --- |
+| `A`, `AAAA`, `ANAME`, `CNAME`, `NS`, `TXT` | — |
+| `MX` | `priority` |
+| `SRV` | `priority`, `weight`, `port` |
+| `TLSA` | `usage`, `selector`, `dtype` |
+| `DS` | `tag`, `alg`, `digest` |
+| `CAA` | `flags`, `tag` |
+
+`tag` is a number for `DS` (the key tag, 0-65535) and for `CAA` the property
+tag: `issue`, `issuewild` or `iodef`. `A` and `AAAA` data must be an address of the
+matching family, and the numeric fields are range-checked.
+
+TTL is 60 to 604800 seconds, and a multiple of 60.
+
+## Command line
+
+Your AI app starts the program, so you rarely need this:
+
+```sh
+npx -y domeneshop-mcp --version   # print the version
+npx -y domeneshop-mcp --help      # list the settings
+```

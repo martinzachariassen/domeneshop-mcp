@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DomeneshopClient } from "#domeneshop/index.js";
-import { checkEmailDns } from "#mcp/emailDns.js";
 import { createDemoApi, listen } from "../../scripts/demo-server.mjs";
 
 const DOMAIN_ID = 1337;
@@ -19,18 +18,14 @@ describe("demo API", () => {
     api.closeAllConnections();
   });
 
-  const statuses = async () =>
-    checkEmailDns("example.no", await client.dns.list(DOMAIN_ID)).map(({ status }) => status);
-
-  it("lacks only DMARC, and passes once the record is created", async () => {
+  it("stores a new record next to the existing ones", async () => {
     expect((await client.domains.list("example.no")).map(({ id }) => id)).toEqual([DOMAIN_ID]);
-    expect(await statuses()).toEqual(["pass", "pass", "pass", "warning"]);
+    const before = await client.dns.list(DOMAIN_ID);
 
-    const data = "v=DMARC1; p=reject; rua=mailto:post@example.no";
-    const id = await client.dns.create(DOMAIN_ID, { host: "_dmarc", type: "TXT", data });
+    const record = { host: "blog", type: "CNAME", data: "your-name.github.io" };
+    const id = await client.dns.create(DOMAIN_ID, record);
 
-    expect(await client.dns.get(DOMAIN_ID, id)).toMatchObject({ id, host: "_dmarc", data });
-    expect(await statuses()).toEqual(["pass", "pass", "pass", "pass"]);
+    expect(await client.dns.list(DOMAIN_ID)).toEqual([...before, { ...record, id, ttl: 3600 }]);
   });
 
   it("updates, filters and deletes records", async () => {
