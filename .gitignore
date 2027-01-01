@@ -23,6 +23,9 @@ npm-debug.log*
 !.vscode/extensions.json
 .idea
 
+# Claude Code local settings and worktrees
+.claude
+
 # MCP bundle build output
 *.mcpb
 mcpb/build
