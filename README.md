@@ -48,7 +48,8 @@ them like a password. You can delete them there at any time to cut off access.
 **Claude Desktop** (nothing else to install)
 
 1. Open the [latest release](https://github.com/martinzachariassen/domeneshop-mcp/releases/latest) and, under **Assets**,
-   click the file ending in `.mcpb`. Ignore the other files.
+   click the file ending in `.mcpb`. It is an installer for Claude Desktop. Ignore
+   the other files.
 2. Double-click the file to open it in Claude Desktop. Nothing happens? See
    [setup for Claude Desktop](https://github.com/martinzachariassen/domeneshop-mcp/blob/main/docs/clients.md#claude-desktop).
 3. Paste your token and secret, and install. Turn on **Read-only mode** if you
