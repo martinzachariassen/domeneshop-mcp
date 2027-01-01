@@ -10,6 +10,9 @@ Find what you see, and try the fix.
 | `API returned status 401` | The token or secret is wrong. Copy both again from [domeneshop.no/admin?view=api](https://www.domeneshop.no/admin?view=api). |
 | `API returned status 404` | The domain or record wasn't found on this account. Ask the assistant to list your domains or records first. |
 | A forward can't be changed or deleted | If the name has a hyphen, such as `my-shop`, Domeneshop's API can't do it. Use the Domeneshop control panel. |
+| "already exists ... nothing was created" | Nothing was added, because the domain has that exact record. To change its TTL, ask for that instead. |
+| "already has a TXT record with another value" | Nothing was changed. Say whether to replace the old value or keep both. Keep both if the old one is something else, such as SPF. |
+| "may still have been applied" | The connection failed before Domeneshop confirmed. Ask the assistant to list the records or forwards before trying again. |
 | A DNS change doesn't show | Others may remember the old value for up to an hour, or as long as the record's TTL. Ask the assistant to show the record, to confirm that it is saved. If it is and nothing changes, check that the domain uses Domeneshop's nameservers. |
 | Requests time out | Each attempt gets 30 seconds, and some are retried. Raise the limit with [`DOMENESHOP_TIMEOUT_MS`](reference.md#settings). |
 | The assistant says it can't change anything | Read-only mode may be on. See [settings](reference.md#settings). |
