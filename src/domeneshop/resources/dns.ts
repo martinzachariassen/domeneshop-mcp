@@ -1,5 +1,6 @@
 import { assertDefined } from "../assert.js";
 import { type CallOptions, type HttpTransport, MAY_HAVE_BEEN_APPLIED } from "../http.js";
+import { decodeTwiceEncoded } from "../text.js";
 
 /**
  * The OpenAPI spec omits ANAME, CAA, DS and NS, but the API accepts them;
@@ -73,6 +74,7 @@ function normalizeRecord(record: DNSRecord): DNSRecord {
   const normalized = Object.fromEntries(
     Object.entries(record).filter(([, value]) => value !== null),
   ) as unknown as DNSRecord;
+  normalized.data = decodeTwiceEncoded(record.data);
   for (const field of NUMERIC_FIELDS) {
     if (isIntegerString(record[field])) {
       normalized[field] = Number(record[field]);
@@ -149,7 +151,7 @@ export class DnsResource {
     return id;
   }
 
-  /** Replaces the whole record: fields left unset are dropped. */
+  /** Needs every field of the record type; only `ttl` keeps its stored value when left unset. */
   async update(
     domainId: number,
     recordId: number,

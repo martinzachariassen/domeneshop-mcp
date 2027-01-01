@@ -29,6 +29,21 @@ function liveApi(forwards: Forward[]): Handler {
   };
 }
 
+function withTwiceEncodedUrl(forward: Forward): Forward {
+  return { ...forward, url: Buffer.from(forward.url, "utf8").toString("latin1") };
+}
+
+describe("a destination with Norwegian letters", () => {
+  const forward: Forward = { host: "www", url: "https://example.com/blåbær", frame: false };
+
+  it("is read as it was written", async () => {
+    await withResource(liveApi([withTwiceEncodedUrl(forward)]), async (resource) => {
+      expect(await resource.list(1)).toEqual([forward]);
+      expect(await resource.get(1, "www")).toEqual(forward);
+    });
+  });
+});
+
 const HYPHENATED: Forward = { host: "my-app", url: "https://example.com", frame: true };
 const PLAIN: Forward = { host: "www", url: "https://example.com", frame: false };
 

@@ -42,7 +42,9 @@ export const ttlField = z
   .min(60)
   .max(604800)
   .multipleOf(60)
-  .describe("time-to-live in seconds, 60-604800, must be a multiple of 60, defaults to 3600");
+  .describe(
+    "time-to-live in seconds, 60-604800, must be a multiple of 60; if omitted, a new record gets 3600 and an existing one keeps its value",
+  );
 
 export function uintField(max: number) {
   return z.number().int().min(0).max(max);

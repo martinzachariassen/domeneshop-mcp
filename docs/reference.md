@@ -94,8 +94,8 @@ flowchart TD
   txt -- yes --> refuses
 ```
 
-- **Fields left out:** `patch_dns_record` keeps them. `update_dns_record` drops them,
-  and the TTL goes back to 3600 seconds.
+- **Fields left out:** `patch_dns_record` keeps them. `update_dns_record` needs every
+  field the record type requires, and keeps only the TTL.
 - **Host and type are fixed:** Domeneshop cannot change them on an existing record.
   `patch_dns_record` and `update_dns_record` refuse, and say to delete the record and
   create a new one.
@@ -123,6 +123,8 @@ flowchart TD
 `tag` is a number for `DS` (the key tag, 0-65535) and for `CAA` the property
 tag: `issue`, `issuewild` or `iodef`. `A` and `AAAA` data must be an address of the
 matching family, and the numeric fields are range-checked.
+
+`ANAME` only works on the domain itself (host `@`). Use `CNAME` for a subdomain.
 
 TTL is 60 to 604800 seconds, and a multiple of 60.
 

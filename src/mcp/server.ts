@@ -19,7 +19,7 @@ export const INSTRUCTIONS = [
   "Tools for a Domeneshop (domeneshop.no) account: domains, DNS records, HTTP forwards, dynamic DNS and invoices.",
   "Domain-scoped tools take a numeric domain_id: look it up with list_domains first, and DNS record IDs with list_dns_records.",
   "find_dns_records searches the records of every domain at once, e.g. for an old IP address.",
-  "To change part of a DNS record use patch_dns_record; update_dns_record replaces the whole record and drops omitted fields.",
+  "To change part of a DNS record use patch_dns_record; update_dns_record needs every field of the record.",
   "upsert_dns_record sets the single record for a host and type, creating it if needed.",
   "check_email_dns reviews a domain's MX, SPF, DKIM and DMARC records without changing anything.",
   "TTL values are in seconds (60-604800, a multiple of 60). Use '@' as host for the domain root.",

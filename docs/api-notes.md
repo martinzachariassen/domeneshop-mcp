@@ -33,6 +33,15 @@ spec, but are supported and used by their own client libraries:
 - `TXT` values of 300 characters, in several quoted parts or with quotes inside are
   stored unchanged, so the client does not split or escape them.
 - A null MX (`data: "."`, `priority: 0`) is accepted.
+- Text comes back encoded twice as UTF-8: `å` in a `TXT` value or a forward's URL is
+  stored and published correctly, but returned as `Ã¥`. Writing that back damages the
+  stored value, so the client decodes it when reading.
+- `GET /dyndns/update` does not decode `%2C` and `%3A`, and answers `404`. The client
+  sends commas and colons as they are, or lists and IPv6 addresses would fail.
+- A `PUT` on a DNS record without `ttl` keeps the stored one.
+- `ANAME` is only accepted on the domain itself (`@`); a subdomain gets `400`
+  (`record:invalid`), so the server refuses it first.
+- Hostnames in `data` come back with a final dot (`example.com.`).
 - Credit notes have `type: "credit_note"`; the spec spells it `credit_node`.
 
 The client is tested against a stored copy of the published spec, with the

@@ -127,7 +127,7 @@ describe("client requests match the spec", () => {
         "/domains?domain=.no",
         "/domains/1/dns?host=www&type=A",
         "/invoices?status=unpaid",
-        "/dyndns/update?hostname=example.com%2Cwww.example.com&myip=192.0.2.1%2C2001%3Adb8%3A%3A1",
+        "/dyndns/update?hostname=example.com,www.example.com&myip=192.0.2.1,2001:db8::1",
       ]);
     });
   });

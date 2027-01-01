@@ -57,7 +57,14 @@ const record: fc.Arbitrary<DNSRecord> = fc.oneof(
   }),
   fc.record({
     ...optionalFields,
-    type: fc.constantFrom("ANAME", "CNAME", "NS", "MX", "SRV").chain(casings),
+    type: fc.constantFrom("CNAME", "NS", "MX", "SRV").chain(casings),
+    data: fc.domain(),
+    tag: fc.constant(undefined),
+  }),
+  fc.record({
+    ...optionalFields,
+    host: fc.constant("@"),
+    type: casings("ANAME"),
     data: fc.domain(),
     tag: fc.constant(undefined),
   }),

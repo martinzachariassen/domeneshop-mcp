@@ -37,7 +37,9 @@ const MAX_DOMAINS_READ_AT_ONCE = 4;
 
 const recordFieldsShape = {
   host: hostField("the host/subdomain the record applies to, e.g. 'www' or '@' for the root"),
-  type: z.enum(RECORD_TYPES).describe("the record type"),
+  type: z
+    .enum(RECORD_TYPES)
+    .describe("the record type; ANAME only works on the root ('@'), so use CNAME for a subdomain"),
   data: z
     .string()
     .min(1)
@@ -279,9 +281,8 @@ export function registerDNSTools(server: ToolRegistrar, client: DomeneshopClient
     "update_dns_record",
     {
       description:
-        "Replace an existing DNS record. This overwrites the whole record, " +
-        "so send every field it should keep: any omitted field is dropped, and " +
-        "leaving out ttl resets it to the default 3600 seconds. " +
+        "Replace an existing DNS record. Send every field the record type requires; " +
+        "only ttl keeps its stored value when left out. " +
         "To change only some fields, use patch_dns_record instead. " +
         "The host and type must be the stored ones, since they cannot be changed: " +
         "delete the record and create a new one instead. " +

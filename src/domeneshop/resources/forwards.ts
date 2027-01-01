@@ -1,5 +1,6 @@
 import { assertDefined } from "../assert.js";
 import { type CallOptions, DomeneshopApiError, type HttpTransport } from "../http.js";
+import { decodeTwiceEncoded } from "../text.js";
 
 export interface Forward {
   host: string;
@@ -22,7 +23,7 @@ export class ForwardsResource {
       `/domains/${String(domainId)}/forwards/`,
       { signal: call.signal },
     );
-    return data ?? [];
+    return (data ?? []).map(normalizeForward);
   }
 
   async get(domainId: number, host: string, call: CallOptions = {}): Promise<Forward> {
@@ -30,7 +31,7 @@ export class ForwardsResource {
       const { data } = await this.transport.request<Forward>("GET", forwardPath(domainId, host), {
         signal: call.signal,
       });
-      return assertDefined(data, "domeneshop: empty response for forward");
+      return normalizeForward(assertDefined(data, "domeneshop: empty response for forward"));
     } catch (error) {
       const listed = isNotFound(error) ? await this.find(domainId, host, call) : undefined;
       if (listed) {
@@ -63,7 +64,7 @@ export class ForwardsResource {
         body: forward,
         signal: call.signal,
       });
-      return data ?? forward;
+      return data ? normalizeForward(data) : forward;
     } catch (error) {
       throw await this.explainNotFound(error, domainId, host, "change", call);
     }
@@ -105,6 +106,10 @@ export class ForwardsResource {
     }
     return unreachableForward(host, action, error.body);
   }
+}
+
+function normalizeForward(forward: Forward): Forward {
+  return { ...forward, url: decodeTwiceEncoded(forward.url) };
 }
 
 function isNotFound(error: unknown): error is DomeneshopApiError {

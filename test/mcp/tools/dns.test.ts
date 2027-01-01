@@ -8,10 +8,17 @@ import { sendJson } from "#testing/testServer.js";
  * A tiny in-memory DNS zone behind the test server, so patch/upsert can be
  * exercised through their full read-then-write sequence.
  */
-/** Refuses a new host or type on an existing record with 412, as the live API does. */
+/**
+ * Like the live API, refuses a new host or type on an existing record with
+ * 412, keeps the ttl when an update leaves it out, and returns text encoded twice.
+ */
 function fakeZone(initial: DNSRecord[], { ignoreHostCase = false } = {}) {
   const records = new Map(initial.map((r) => [r.id ?? 0, { ...r }]));
   let nextId = 100;
+  const asReturned = (record: DNSRecord): DNSRecord => ({
+    ...record,
+    data: Buffer.from(record.data, "utf8").toString("latin1"),
+  });
   const sameHost = (a: string, b: string): boolean =>
     ignoreHostCase ? a.toLowerCase() === b.toLowerCase() : a === b;
 
@@ -31,14 +38,16 @@ function fakeZone(initial: DNSRecord[], { ignoreHostCase = false } = {}) {
       sendJson(
         res,
         200,
-        [...records.values()].filter(
-          (r) => (host === null || sameHost(r.host, host)) && (type === null || r.type === type),
-        ),
+        [...records.values()]
+          .filter(
+            (r) => (host === null || sameHost(r.host, host)) && (type === null || r.type === type),
+          )
+          .map(asReturned),
       );
     } else if (req.method === "GET" && id !== undefined) {
       const record = records.get(id);
       if (record) {
-        sendJson(res, 200, record);
+        sendJson(res, 200, asReturned(record));
       } else {
         res.writeHead(404);
         res.end();
@@ -50,7 +59,7 @@ function fakeZone(initial: DNSRecord[], { ignoreHostCase = false } = {}) {
         sendJson(res, 412, { code: "record:illegalChange" });
         return;
       }
-      records.set(id, { ttl: 3600, ...sent, id });
+      records.set(id, { ttl: stored.ttl, ...sent, id });
       res.writeHead(204);
       res.end();
     } else if (req.method === "POST") {
@@ -410,6 +419,34 @@ describe("parallel writes", () => {
       });
     },
   );
+});
+
+describe("text with Norwegian letters", () => {
+  const stored = { id: 7, host: "www", type: "TXT", data: "blåbær 10 €", ttl: 3600 };
+  const args = { domain_id: 42, host: "www", type: "TXT", data: stored.data };
+
+  it.each([
+    ["patch_dns_record", { domain_id: 42, record_id: 7, ttl: 600 }],
+    ["upsert_dns_record", { ...args, ttl: 600 }],
+  ])("%s keeps the text when only the ttl changes", async (name, change) => {
+    const zone = fakeZone([stored]);
+    await withHarness(zone.handler, async (harness) => {
+      const result = await harness.client.callTool({ name, arguments: change });
+
+      expect(result.isError, resultText(result)).not.toBe(true);
+      expect(zone.records.get(7)).toEqual({ ...stored, ttl: 600 });
+      expect(result.structuredContent).toMatchObject({ previous: { data: stored.data } });
+    });
+  });
+
+  it("recognizes a record that already exists", async () => {
+    await withHarness(fakeZone([stored]).handler, async (harness) => {
+      const result = await harness.client.callTool({ name: "create_dns_record", arguments: args });
+
+      expect(result.isError).toBe(true);
+      expect(resultText(result)).toContain("already exists");
+    });
+  });
 });
 
 describe("changing the host or type of a record", () => {
