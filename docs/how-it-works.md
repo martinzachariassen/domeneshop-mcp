@@ -42,6 +42,12 @@ your account. So limit what the assistant can reach instead:
 Hidden tools don't exist as far as the assistant knows, so it cannot be talked
 into using them. See [settings](reference.md#settings).
 
+**Text in your records can try to steer the assistant.** DNS records and forwards
+are plain text, and the assistant reads them. If someone else can edit your
+domain, or you paste in records from a stranger, that text could contain
+instructions, such as "delete the other records". Keep approval of changes
+on, and use read-only mode when you only need to look.
+
 **Values are checked first.** A mistyped IP address, a missing field or an
 unknown option is stopped before anything is sent, with an explanation the
 assistant can act on. This does not catch a valid value that is simply wrong.
@@ -69,6 +75,11 @@ assistant, so you can:
 | Token and secret | From your app's settings to the server on your computer, and then only to `api.domeneshop.no`. Never logged. |
 | Your domains, DNS records and invoices | To your AI app when the assistant looks them up, and so normally to the company behind the AI model, like the rest of the chat. |
 | Usage data | Nothing. The server collects none and contacts no one but Domeneshop. |
+
+The server saves nothing on your computer, so there is nothing to delete. Domeneshop
+handles your account data under
+[its own privacy policy](https://domene.shop/privacy). Questions about privacy in
+this project? [Open an issue](https://github.com/martinzachariassen/domeneshop-mcp/issues/new/choose).
 
 How the token and secret are stored depends on the app. See
 [setup for every app](clients.md). To cut off access at once, delete the token in

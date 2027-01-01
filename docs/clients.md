@@ -5,24 +5,27 @@ You need an API token and secret from
 app except Claude Desktop also needs [Node.js](https://nodejs.org) 22 or newer.
 
 Jump to: [Claude Desktop](#claude-desktop) · [Claude Code](#claude-code) ·
-[Cursor](#cursor) · [VS Code](#vs-code) · [Codex](#codex) ·
+[Cursor](#cursor) · [VS Code](#vs-code) ·
+[Codex and ChatGPT](#codex-and-chatgpt) · [Devin Desktop](#devin-desktop) ·
 [Other apps](#other-apps) · [Homebrew and npm](#homebrew-and-npm) ·
 [Update](#update) · [Uninstall](#uninstall)
 
-**Where your secret ends up:** Claude Desktop (with the bundle) and VS Code
-(with the install button) store it securely. All other setups, including the
-Cursor button and the `claude` and `codex` commands, save it as readable text in
-the app's config file. Never share or commit that file.
+**Where your secret ends up:** Claude Desktop (with the bundle) stores it
+securely. All other setups, including the Cursor button and the `claude` and
+`codex` commands, save it as readable text in the app's config file. Never share or commit that file.
 
 ## Claude Desktop
 
 1. Open the [latest release](https://github.com/martinzachariassen/domeneshop-mcp/releases/latest) and download the file ending in `.mcpb`.
    You don't need the other files.
 2. Double-click it. If nothing happens, go to **Settings → Desktop app →
-   Manage** (next to *Extensions*) **→ Advanced settings → Install Extension…** and
-   choose the file. Menu names can differ between versions.
+   Manage** (next to *Extensions*) and drag the file onto the page. Menu names can
+   differ between versions.
 3. Paste your token and secret. Turn on read-only mode if you only want to look.
 4. Install, start a new chat and ask *"List my Domeneshop domains"*.
+
+**Using a work account?** Your organization can turn extensions off or limit which
+ones you can install. Ask whoever manages Claude there.
 
 The bundle has no other settings than read-only mode. To use
 [the rest](reference.md#settings), set it up by hand.
@@ -37,6 +40,7 @@ Needs Node.js. Open **Settings → Developer → Edit Config**, add the
 | --- | --- |
 | macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
 | Windows | `%APPDATA%\Claude\claude_desktop_config.json` |
+| Linux | `~/.config/Claude/claude_desktop_config.json` |
 
 </details>
 
@@ -75,6 +79,8 @@ instead, which each person sets on their own machine:
 
 ## Cursor
 
+Cursor is being renamed Grok Build. The button and file below are the same.
+
 [![Install in Cursor](https://img.shields.io/badge/Cursor-Install-000000?style=flat-square&logo=cursor&logoColor=white)](https://cursor.com/en/install-mcp?name=domeneshop&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImRvbWVuZXNob3AtbWNwIl0sImVudiI6eyJET01FTkVTSE9QX0FQSV9UT0tFTiI6Ijx5b3VyLWFwaS10b2tlbj4iLCJET01FTkVTSE9QX0FQSV9TRUNSRVQiOiI8eW91ci1hcGktc2VjcmV0PiJ9fQ%3D%3D)
 
 The button installs the server with placeholders. Then open
@@ -86,20 +92,12 @@ the same file, or to `.cursor/mcp.json` in one project.
 
 ## VS Code
 
-[![Install in VS Code](https://img.shields.io/badge/VS_Code-Install-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=domeneshop&inputs=%5B%7B%22type%22%3A%22promptString%22%2C%22id%22%3A%22domeneshop_api_token%22%2C%22description%22%3A%22Domeneshop%20API%20token%22%2C%22password%22%3Atrue%7D%2C%7B%22type%22%3A%22promptString%22%2C%22id%22%3A%22domeneshop_api_secret%22%2C%22description%22%3A%22Domeneshop%20API%20secret%22%2C%22password%22%3Atrue%7D%5D&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22domeneshop-mcp%22%5D%2C%22env%22%3A%7B%22DOMENESHOP_API_TOKEN%22%3A%22%24%7Binput%3Adomeneshop_api_token%7D%22%2C%22DOMENESHOP_API_SECRET%22%3A%22%24%7Binput%3Adomeneshop_api_secret%7D%22%7D%7D)
-[![Install in VS Code Insiders](https://img.shields.io/badge/VS_Code_Insiders-Install-24BFA5?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=domeneshop&inputs=%5B%7B%22type%22%3A%22promptString%22%2C%22id%22%3A%22domeneshop_api_token%22%2C%22description%22%3A%22Domeneshop%20API%20token%22%2C%22password%22%3Atrue%7D%2C%7B%22type%22%3A%22promptString%22%2C%22id%22%3A%22domeneshop_api_secret%22%2C%22description%22%3A%22Domeneshop%20API%20secret%22%2C%22password%22%3Atrue%7D%5D&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22domeneshop-mcp%22%5D%2C%22env%22%3A%7B%22DOMENESHOP_API_TOKEN%22%3A%22%24%7Binput%3Adomeneshop_api_token%7D%22%2C%22DOMENESHOP_API_SECRET%22%3A%22%24%7Binput%3Adomeneshop_api_secret%7D%22%7D%7D&quality=insiders)
-
-VS Code asks for your token and secret and stores them securely.
-
-<details>
-<summary>Set it up by hand instead</summary>
-
-Run **MCP: Open User Configuration** from the command palette, or create
-`.vscode/mcp.json` in one project. VS Code uses `servers`, not `mcpServers`:
+These steps are for Copilot in VS Code. Add this to `~/.copilot/mcp-config.json`
+(on Windows `%USERPROFILE%\.copilot\mcp-config.json`), or create the file:
 
 ```json
 {
-  "servers": {
+  "mcpServers": {
     "domeneshop": {
       "type": "stdio",
       "command": "npx",
@@ -107,15 +105,32 @@ Run **MCP: Open User Configuration** from the command palette, or create
       "env": {
         "DOMENESHOP_API_TOKEN": "<your-api-token>",
         "DOMENESHOP_API_SECRET": "<your-api-secret>"
-      }
+      },
+      "tools": ["*"]
     }
   }
 }
 ```
 
-</details>
+GitHub Copilot CLI uses the same file.
 
-## Codex
+**Did you use the install button before?** It added the server to VS Code's own
+`mcp.json`, for the *Local* chat mode that
+[VS Code removes in February 2027](https://code.visualstudio.com/docs/agents/reference/mcp-configuration).
+Copilot doesn't accept that setup, because it asks for the secret. Use the file
+above instead.
+
+## Codex and ChatGPT
+
+The ChatGPT desktop app, Codex CLI and the Codex editor extension share one
+setup, so you only do this once.
+
+**In the ChatGPT desktop app:** open **Settings → MCP servers → Add server**. Enter
+the name `domeneshop`, choose **STDIO**, and fill in the command `npx`, the
+arguments `-y` and `domeneshop-mcp`, and the environment variables
+`DOMENESHOP_API_TOKEN` and `DOMENESHOP_API_SECRET`. Save, and select **Restart**.
+
+**In a terminal:**
 
 ```sh
 codex mcp add domeneshop --env DOMENESHOP_API_TOKEN=<your-api-token> --env DOMENESHOP_API_SECRET=<your-api-secret> -- npx -y domeneshop-mcp
@@ -136,9 +151,16 @@ env = { DOMENESHOP_API_TOKEN = "<your-api-token>", DOMENESHOP_API_SECRET = "<you
 
 </details>
 
+## Devin Desktop
+
+Devin Desktop is the new name for Windsurf. Open the **Customize** page, click
+**MCPs**, and open the config file under **This computer**. Add the
+[standard config](#standard-config). The file is `~/.config/devin/mcp_config.json`
+(`%APPDATA%\devin\mcp_config.json` on Windows).
+
 ## Other apps
 
-Windsurf, Cline, Continue, LM Studio and any other app that can start a local
+Cline, Continue, LM Studio and any other app that can start a local
 (*stdio*) MCP server will work. Look up where your app keeps its MCP config, and
 add the standard config there.
 
