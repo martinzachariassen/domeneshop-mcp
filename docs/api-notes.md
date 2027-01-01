@@ -20,8 +20,23 @@ spec, but are supported and used by their own client libraries:
   Domeneshop control panel.
 - MX and SRV records return `priority`, `weight` and `port` as strings; the
   client converts them to numbers.
+- `PUT /domains/{domainId}/dns/{recordId}` answers `412` (`record:illegalChange`)
+  when the host or type differs from the stored one, even if only in capitals or
+  `å` for its punycode. Tools that change a record send the stored spelling;
+  `patch_dns_record` and `update_dns_record` refuse a real change before sending it.
+- The `host` filter on `GET /domains/{domainId}/dns` only finds the exact stored
+  spelling: capitals matter, and a name with `æ`, `ø` or `å` is stored and found as
+  punycode (`xn--…`). Hosts keep the capitals they were created with. Tools that look
+  for an existing record compare hosts themselves.
+- The same record can be created twice, and becomes two records.
+  `create_dns_record` refuses a duplicate.
+- `TXT` values of 300 characters, in several quoted parts or with quotes inside are
+  stored unchanged, so the client does not split or escape them.
+- A null MX (`data: "."`, `priority: 0`) is accepted.
 - Credit notes have `type: "credit_note"`; the spec spells it `credit_node`.
 
 The client is tested against a stored copy of the published spec, with the
-behaviour above added as an explicit overlay (see `test/contract/`). A weekly
+behaviour above added as an explicit overlay (see `test/contract/`). `npm run test:e2e`
+asks the live API about record changes, host filters, duplicates and `TXT` values
+again (last run January 2027). A weekly
 workflow flags any change to the published spec.

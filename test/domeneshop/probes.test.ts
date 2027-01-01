@@ -50,7 +50,7 @@ describe("probeApi", () => {
   it("answers every question and removes its records", async () => {
     const { answers, leftovers, records } = await probe();
 
-    expect(answers.size).toBe(10);
+    expect(answers.size).toBe(12);
     expect(answers.get("Can an update change the host?")).toBe("yes");
     expect(answers.get("Can an update change the type?")).toBe("yes");
     expect(answers.get("Does the host filter ignore case?")).toBe("not found");
@@ -63,7 +63,7 @@ describe("probeApi", () => {
   it("reports a refusal and goes on with the other questions", async () => {
     const { answers, records } = await probe({ refuseUpdates: true });
 
-    expect(answers.size).toBe(10);
+    expect(answers.size).toBe(12);
     expect(answers.get("Can an update change the host?")).toContain("refused: domeneshop: API");
     expect(answers.get("Can an update change the host?")).toContain("not allowed");
     expect(records.size).toBe(0);

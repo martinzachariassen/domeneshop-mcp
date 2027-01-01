@@ -129,6 +129,7 @@ describe("HttpTransport", () => {
     [403, "lack permission"],
     [404, "list_* tools"],
     [409, "Conflict"],
+    [412, "host of a DNS record or forward"],
     [429, "Rate limited"],
   ])("adds a hint for status %i", (status, fragment) => {
     const error = new DomeneshopApiError(status, "");

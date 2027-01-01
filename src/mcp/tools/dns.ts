@@ -19,6 +19,7 @@ import {
   replacedRecordOutput,
 } from "../outputs.js";
 import {
+  assertSameHostAndType,
   dataContains,
   isSameRecord,
   mergeRecord,
@@ -105,7 +106,7 @@ async function readBack(
   }
 }
 
-/** Compares the host here, since the API documents no rules for how its own filter treats case. */
+/** Compares the host here, since the API's own filter only finds the exact stored spelling. */
 async function findRecords(
   client: DomeneshopClient,
   domainId: number,
@@ -282,6 +283,8 @@ export function registerDNSTools(server: ToolRegistrar, client: DomeneshopClient
         "so send every field it should keep: any omitted field is dropped, and " +
         "leaving out ttl resets it to the default 3600 seconds. " +
         "To change only some fields, use patch_dns_record instead. " +
+        "The host and type must be the stored ones, since they cannot be changed: " +
+        "delete the record and create a new one instead. " +
         "Returns the stored record, with the values it replaced in 'previous'.",
       inputSchema: recordInput.extend({
         record_id: recordIdField.describe("the DNS record ID to update, from list_dns_records"),
@@ -294,10 +297,12 @@ export function registerDNSTools(server: ToolRegistrar, client: DomeneshopClient
       validateRecord(record);
       return inTurn(client, args.domain_id, signal, async () => {
         const previous = await client.dns.get(args.domain_id, args.record_id, { signal });
+        assertSameHostAndType(previous, record);
+        const replacement = { ...record, host: previous.host, type: previous.type };
         await keepingOldValues(previous, () =>
-          client.dns.update(args.domain_id, args.record_id, record, { signal }),
+          client.dns.update(args.domain_id, args.record_id, replacement, { signal }),
         );
-        const stored = await readBack(client, args.domain_id, args.record_id, record, signal);
+        const stored = await readBack(client, args.domain_id, args.record_id, replacement, signal);
         return jsonResult({ ...stored, previous });
       });
     }),
@@ -309,7 +314,8 @@ export function registerDNSTools(server: ToolRegistrar, client: DomeneshopClient
       description:
         "Change only some fields of an existing DNS record, e.g. just data or ttl. " +
         "The current record is read first and every field you leave out keeps its stored value. " +
-        "Give at least one field to change; when you change the type, give the new type's required fields too. " +
+        "Give at least one field to change. The host and type cannot be changed: " +
+        "delete the record and create a new one instead. " +
         "Prefer this over update_dns_record. Returns the stored record, with the values it replaced in 'previous'.",
       inputSchema: z.strictObject({
         domain_id: domainIdField,
@@ -327,6 +333,7 @@ export function registerDNSTools(server: ToolRegistrar, client: DomeneshopClient
       }
       return inTurn(client, args.domain_id, signal, async () => {
         const previous = await client.dns.get(args.domain_id, args.record_id, { signal });
+        assertSameHostAndType(previous, args);
         const record = mergeRecord(previous, args);
         validateRecord(record);
         await keepingOldValues(previous, () =>

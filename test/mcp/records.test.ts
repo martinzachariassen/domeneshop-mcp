@@ -16,28 +16,12 @@ describe("mergeRecord", () => {
     });
   });
 
-  it("drops stored type-specific fields when the patch changes the type", () => {
+  it("keeps the stored spelling of host and type, since the API refuses to change them", () => {
     const merged = mergeRecord(
-      { id: 7, host: "mail", type: "MX", data: "mx1.example.com", ttl: 300, priority: 10 },
-      { type: "CNAME", data: "mail.example.net" },
+      { host: "Mail", type: "MX", data: "mx1.example.com", priority: 10 },
+      { host: "mail", type: "mx", priority: 20 },
     );
-    expect(merged).toEqual({ host: "mail", type: "CNAME", data: "mail.example.net", ttl: 300 });
-  });
-
-  it("keeps type-specific fields given in the patch when it changes the type", () => {
-    const merged = mergeRecord(
-      { host: "@", type: "CAA", data: "letsencrypt.org", flags: 0, tag: "issue" },
-      { type: "MX", data: "mx.example.com", priority: 5 },
-    );
-    expect(merged).toEqual({ host: "@", type: "MX", data: "mx.example.com", priority: 5 });
-  });
-
-  it("treats a type that differs only in case as unchanged", () => {
-    const merged = mergeRecord(
-      { host: "@", type: "MX", data: "mx1.example.com", priority: 10 },
-      { type: "mx" },
-    );
-    expect(merged).toMatchObject({ priority: 10 });
+    expect(merged).toEqual({ host: "Mail", type: "MX", data: "mx1.example.com", priority: 20 });
   });
 });
 

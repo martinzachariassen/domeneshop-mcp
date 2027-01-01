@@ -55,6 +55,19 @@ export async function probeApi(client: DomeneshopClient, domainId: number): Prom
       return stored.host === `${name}-b` ? "yes" : `accepted, but the host is still ${stored.host}`;
     });
 
+    await ask("Can an update change only the capitals of the host?", async () => {
+      const id = await create({ host: `${name}-k`, type: "TXT", data: "probe" });
+      await client.dns.update(domainId, id, { host: `${name}-K`, type: "TXT", data: "probe" });
+      return `yes, and the host is then ${(await client.dns.get(domainId, id)).host}`;
+    });
+
+    await ask("Can an update write a stored punycode host with 'å'?", async () => {
+      const host = `${name}-lå`;
+      const id = await create({ host, type: "TXT", data: "probe" });
+      await client.dns.update(domainId, id, { host, type: "TXT", data: "probe" });
+      return `yes, and the host is then ${(await client.dns.get(domainId, id)).host}`;
+    });
+
     await ask("Can an update change the type?", async () => {
       const id = await create({ host: `${name}-c`, type: "A", data: "192.0.2.1" });
       await client.dns.update(domainId, id, { host: `${name}-c`, type: "TXT", data: "probe" });

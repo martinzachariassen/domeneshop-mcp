@@ -19,7 +19,7 @@ const STATUS_HINTS: Record<number, string> = {
   403: "Access denied; the API credentials lack permission for this resource.",
   404: "Not found; check the ID or host (use the list_* tools to look it up).",
   409: "Conflict; the resource already exists or is in a conflicting state.",
-  412: "Precondition failed; a forward's host cannot be changed, so delete the forward and create it again for the new host.",
+  412: "Precondition failed; the host of a DNS record or forward and the type of a DNS record cannot be changed, so delete it and create a new one.",
   429: "Rate limited by the Domeneshop API; wait a moment and try again.",
 };
 /** For a create whose outcome is unknown: repeating it blindly could make a duplicate. */

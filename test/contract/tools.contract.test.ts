@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { connectTo, listToolsByName, resultText } from "#testing/mcpHarness.js";
 import {
+  type Canned,
   CLIENT_RECORDS,
   CREDIT_NOTE,
   DOMAIN_FULL,
@@ -94,8 +95,12 @@ const CALLS: [string, Args, string[]][] = [
   ],
 ];
 
-async function callAgainstSpec(name: string, args: Args) {
-  const apiServer = await startSpecServer();
+async function callAgainstSpec(
+  name: string,
+  args: Args,
+  override?: (key: string) => Canned | undefined,
+) {
+  const apiServer = await startSpecServer(override);
   const harness = await connectTo(apiServer);
   try {
     const result = await harness.client.callTool({ name, arguments: args });
@@ -144,11 +149,16 @@ describe("MCP tools against the Domeneshop spec", () => {
 
   it.each(Object.entries(CLIENT_RECORDS))(
     "update_dns_record sends a %s record the spec accepts",
-    async (_type, record) => {
-      const { result, violations } = await callAgainstSpec("update_dns_record", {
-        ...recordArgs(record),
-        record_id: record.id,
-      });
+    async (type, record) => {
+      const stored = RECORDS[type as keyof typeof RECORDS];
+      const { result, violations } = await callAgainstSpec(
+        "update_dns_record",
+        { ...recordArgs(record), record_id: record.id },
+        (key) =>
+          key === "GET /domains/{domainId}/dns/{recordId}"
+            ? { status: 200, body: stored }
+            : undefined,
+      );
 
       expect(result.isError).not.toBe(true);
       expect(violations).toEqual([]);
@@ -159,7 +169,10 @@ describe("MCP tools against the Domeneshop spec", () => {
 describe("MCP tools with only the required arguments", () => {
   it.each<[string, Args]>([
     ["create_dns_record", { domain_id: 1, host: "new", type: "A", data: "192.0.2.1" }],
-    ["update_dns_record", { domain_id: 1, record_id: 1, host: "@", type: "TXT", data: "x" }],
+    [
+      "update_dns_record",
+      { domain_id: 1, record_id: 1, host: "www", type: "A", data: "192.0.2.2" },
+    ],
     ["upsert_dns_record", { domain_id: 1, host: "new", type: "CNAME", data: "example.com" }],
     ["patch_dns_record", { domain_id: 1, record_id: 1, data: "192.0.2.2" }],
     ["create_forward", { domain_id: 1, host: "www", url: "https://example.com" }],

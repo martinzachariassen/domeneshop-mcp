@@ -97,7 +97,7 @@ describe.skipIf(!enabled)("live Domeneshop API", () => {
   });
 
   describe("TXT record lifecycle", () => {
-    it("creates, reads, patches, upserts and deletes a record", async () => {
+    it("creates, reads, patches, upserts (with the host in capitals) and deletes a record", async () => {
       const created = await call("create_dns_record", {
         domain_id: domainId,
         host: recordHost,
@@ -120,14 +120,14 @@ describe.skipIf(!enabled)("live Domeneshop API", () => {
 
       const upserted = await call("upsert_dns_record", {
         domain_id: domainId,
-        host: recordHost,
+        host: recordHost.toUpperCase(),
         type: "TXT",
         data: fetched.data,
         ttl: 1200,
       });
       expect(upserted.structuredContent).toMatchObject({
         action: "updated",
-        record: { id: recordId, ttl: 1200, data: fetched.data },
+        record: { id: recordId, host: recordHost, ttl: 1200, data: fetched.data },
         previous: { ttl: 600 },
       });
 
