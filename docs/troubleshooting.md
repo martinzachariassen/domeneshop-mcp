@@ -12,6 +12,9 @@ Find what you see, and try the fix.
 | A forward can't be changed or deleted | If the name has a hyphen, such as `my-shop`, Domeneshop's API can't do it. Use the Domeneshop control panel. |
 | "already exists ... nothing was created" | Nothing was added, because the domain has that exact record. To change its TTL, ask for that instead. |
 | "already has a TXT record with another value" | Nothing was changed. Say whether to replace the old value or keep both. Keep both if the old one is something else, such as SPF. |
+| "cannot change the host" or "the type" | Nothing was changed. Domeneshop can't rename a record or change its type. Ask the assistant to delete it and create a new one. |
+| "only accepts ANAME records on the domain itself" | Nothing was changed. Ask for a `CNAME` record instead, which works for names such as `www`. |
+| A text shows `Ã¥`, `Ã¦` or `Ã¸` instead of `å`, `æ` or `ø` | Version 2.0.12 and older could damage such a text when changing the record. Update, and then ask the assistant to set the right text again. |
 | "may still have been applied" | The connection failed before Domeneshop confirmed. Ask the assistant to list the records or forwards before trying again. |
 | A DNS change doesn't show | Usually it only needs time, often up to an hour. See [below](#when-a-dns-change-doesnt-show). |
 | Requests time out | Each attempt gets 30 seconds, and some are retried. Raise the limit with [`DOMENESHOP_TIMEOUT_MS`](reference.md#settings). |

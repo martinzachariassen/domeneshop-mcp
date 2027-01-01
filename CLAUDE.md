@@ -57,7 +57,8 @@ Imports use subpath aliases in tests only (`#domeneshop/*`, `#mcp/*`, `#testing/
 The README is for newcomers: short, plain language, absolute URLs (npm shows it
 too, without `docs/`). Details live in `docs/`: `clients.md` (setup per app),
 `recipes.md`, `how-it-works.md` (safety, privacy, DNS words), `reference.md` (tools,
-settings, record types) and `troubleshooting.md`. `kom-i-gang.md` is the one page in
+settings, record types), `troubleshooting.md` and `api-notes.md` (where the live API
+differs from its spec). `kom-i-gang.md` is the one page in
 Norwegian: a quick start for Claude Desktop only. Update it when those steps change,
 and keep everything else in English. `test/distribution.test.ts` checks
 that `reference.md` lists every tool and environment variable, that the install
@@ -143,7 +144,10 @@ Do not lower them.
 
 `test/e2e/` runs against the real API only when `DOMENESHOP_E2E_TOKEN`,
 `DOMENESHOP_E2E_SECRET` and `DOMENESHOP_E2E_DOMAIN_ID` are set, so never in CI.
-It creates and deletes a temporary TXT record and forward on that domain.
+It creates and deletes temporary DNS records (also through dynamic DNS) and a forward
+on that domain, and `probes.ts` prints how the API answers questions its
+documentation leaves open. Record such findings in `docs/api-notes.md`, and make the
+fake APIs in the tests behave the same way.
 
 ## Releases
 

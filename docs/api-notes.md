@@ -1,7 +1,7 @@
 # Undocumented Domeneshop API behaviour
 
-A few things this server relies on are not in Domeneshop's published OpenAPI
-spec, but are supported and used by their own client libraries:
+How the live API behaves where Domeneshop's published OpenAPI spec is silent or says
+something else. The server relies on this:
 
 - The spec documents seven record types; `ANAME`, `CAA`, `DS` and `NS` work too,
   as the record validation in
@@ -44,8 +44,10 @@ spec, but are supported and used by their own client libraries:
 - Hostnames in `data` come back with a final dot (`example.com.`).
 - Credit notes have `type: "credit_note"`; the spec spells it `credit_node`.
 
-The client is tested against a stored copy of the published spec, with the
-behaviour above added as an explicit overlay (see `test/contract/`). `npm run test:e2e`
-asks the live API about record changes, host filters, duplicates and `TXT` values
-again (last run January 2027). A weekly
-workflow flags any change to the published spec.
+The client is tested against a stored copy of the published spec, with an overlay for
+the record types, request bodies and responses that differ (see `test/contract/`). A
+weekly workflow flags any change to the published spec.
+
+`npm run test:e2e` checks the tools against the live API and prints its answers to the
+open questions above. It was last run in January 2027. See
+[CONTRIBUTING.md](../CONTRIBUTING.md) for how to run it.

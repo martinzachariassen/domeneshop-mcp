@@ -106,8 +106,8 @@ flowchart TD
   verification code. It doesn't guess which one to replace.
 - **Duplicates:** `create_dns_record` refuses a record that already exists. Another
   value for the same host and type is fine.
-- **Checks before sending:** TTL, IP addresses, URLs and the fields each record
-  type needs are checked first. Arguments a tool doesn't know are rejected.
+- **Checks before sending:** TTL, IP addresses, URLs, the host of an `ANAME`
+  record and the fields each record type needs are checked first. Arguments a tool doesn't know are rejected.
 
 ## Record types
 
@@ -126,7 +126,8 @@ matching family, and the numeric fields are range-checked.
 
 `ANAME` only works on the domain itself (host `@`). Use `CNAME` for a subdomain.
 
-TTL is 60 to 604800 seconds, and a multiple of 60.
+TTL is 60 to 604800 seconds, and a multiple of 60. A new record gets 3600, one hour, if
+you don't say otherwise.
 
 ## MCP versions
 
