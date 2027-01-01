@@ -79,6 +79,12 @@ matching family, and the numeric fields are range-checked.
 
 TTL is 60 to 604800 seconds, and a multiple of 60.
 
+## MCP versions
+
+The server speaks the MCP version `2026-07-28`, and the older ones that start with
+an `initialize` request, up to `2025-11-25`. Your app and the server agree on one
+when they connect, so there is nothing to set.
+
 ## Command line
 
 Your AI app starts the program, so you rarely need this:

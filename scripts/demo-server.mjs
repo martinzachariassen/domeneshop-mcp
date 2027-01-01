@@ -104,13 +104,13 @@ export async function listen(api) {
 }
 
 if (import.meta.main) {
-  const { StdioServerTransport } = await import("@modelcontextprotocol/server/stdio");
+  const { serveStdio } = await import("@modelcontextprotocol/server/stdio");
   const { run } = await import("../src/cli.js");
   const env = { DOMENESHOP_API_TOKEN: "demo", DOMENESHOP_API_SECRET: "demo" };
   await run([], env, {
     stdout: (text) => console.log(text),
     stderr: (text) => console.error(text),
-    connect: (server) => server.connect(new StdioServerTransport()),
+    serve: (createServer) => serveStdio(createServer),
     onSignal: (signal, handler) => process.once(signal, handler),
     exit: (code) => process.exit(code),
     apiBaseUrl: await listen(createDemoApi()),

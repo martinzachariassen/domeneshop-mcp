@@ -73,34 +73,45 @@ describe("CLI entry point", () => {
     expect(result.stderr).toContain("DOMENESHOP_API_TOKEN and DOMENESHOP_API_SECRET must be set");
   }, 10000);
 
-  it("exposes only read-only tools over stdio when DOMENESHOP_READ_ONLY is set", async () => {
-    const env: Record<string, string> = {};
-    for (const [key, value] of Object.entries(baseEnv)) {
-      if (value !== undefined) {
-        env[key] = value;
+  it.each([
+    ["legacy", "2025-11-25"],
+    ["auto", "2026-07-28"],
+  ] as const)(
+    "exposes only read-only tools over stdio when DOMENESHOP_READ_ONLY is set (%s client)",
+    async (mode, version) => {
+      const env: Record<string, string> = {};
+      for (const [key, value] of Object.entries(baseEnv)) {
+        if (value !== undefined) {
+          env[key] = value;
+        }
       }
-    }
-    const transport = new StdioClientTransport({
-      command: tsxBin,
-      args: [cliPath],
-      env: {
-        ...env,
-        DOMENESHOP_API_TOKEN: "token",
-        DOMENESHOP_API_SECRET: "secret",
-        DOMENESHOP_READ_ONLY: "true",
-      },
-      stderr: "pipe",
-    });
-    const client = new Client({ name: "cli-test", version: "1.0.0" });
-    await client.connect(transport);
-    try {
-      const { tools } = await client.listTools();
-      expect(tools).toHaveLength(9);
-      expect(tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true);
-    } finally {
-      await client.close();
-    }
-  }, 15000);
+      const transport = new StdioClientTransport({
+        command: tsxBin,
+        args: [cliPath],
+        env: {
+          ...env,
+          DOMENESHOP_API_TOKEN: "token",
+          DOMENESHOP_API_SECRET: "secret",
+          DOMENESHOP_READ_ONLY: "true",
+        },
+        stderr: "pipe",
+      });
+      const client = new Client(
+        { name: "cli-test", version: "1.0.0" },
+        { versionNegotiation: { mode } },
+      );
+      await client.connect(transport);
+      try {
+        expect(client.getNegotiatedProtocolVersion()).toBe(version);
+        const { tools } = await client.listTools();
+        expect(tools).toHaveLength(9);
+        expect(tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true);
+      } finally {
+        await client.close();
+      }
+    },
+    15000,
+  );
 
   it("shuts down cleanly on SIGTERM", async () => {
     const child = spawn(tsxBin, [cliPath], {

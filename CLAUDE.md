@@ -40,7 +40,8 @@ The package publishes only the `domeneshop-mcp` bin (`"exports": {}`); nothing i
 
 `src/cli.ts` holds the CLI: parses flags, loads env config via `src/config.ts`
 (credentials, read-only mode, tool allow/deny lists, timeout, debug), builds the
-client and connects. All process access goes through an injected `CliIO`, so
+client and serves it. `serveStdio` gets a server factory and supports both the
+2026-07-28 and the older MCP revisions. All process access goes through an injected `CliIO`, so
 it runs in-process under test; `src/index.ts` is only the bin shim that wires
 it to stdio and `process`. Tool filtering lives in `mcp/registry.ts`: register
 functions take a `ToolRegistrar`, not the `McpServer` itself.
