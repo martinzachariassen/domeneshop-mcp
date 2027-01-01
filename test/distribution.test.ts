@@ -154,6 +154,39 @@ describe("links between the documents", () => {
   });
 });
 
+describe("diagrams in the documentation", () => {
+  const files = ["README.md", "CONTRIBUTING.md", "SECURITY.md"].concat(
+    readdirSync(path.join(repoRoot, "docs")).map((name) => `docs/${name}`),
+  );
+  const mermaidIn = (file: string): string[] =>
+    [...readText(file).matchAll(/```mermaid\n([\s\S]+?)```/g)].map(([, source = ""]) => source);
+
+  it.each(files)("describe every diagram in %s in words", (file) => {
+    for (const source of mermaidIn(file)) {
+      expect(source).toMatch(/^ {2}accTitle: \S/m);
+      expect(source).toMatch(/^ {2}accDescr: \S/m);
+    }
+    for (const [image] of readText(file).matchAll(/<img [^>]+>/g)) {
+      expect(image).toMatch(/ alt="[^"]+"/);
+    }
+  });
+
+  it("use no Mermaid in the README, which npm shows as plain code", () => {
+    expect(mermaidIn("README.md")).toEqual([]);
+  });
+
+  it("show each generated SVG somewhere, in both themes", () => {
+    const text = files.map(readText).join("\n");
+    const svgs = readdirSync(path.join(repoRoot, ".github", "assets")).filter((name) =>
+      name.startsWith("diagram-"),
+    );
+    expect(svgs.length).toBeGreaterThan(0);
+    for (const svg of svgs) {
+      expect(text).toContain(`/${svg}"`);
+    }
+  });
+});
+
 describe("server configs the documentation hands out", () => {
   const readme = readFileSync(path.join(repoRoot, "README.md"), "utf8");
   const links = (prefix: string): URL[] =>

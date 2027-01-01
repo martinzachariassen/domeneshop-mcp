@@ -39,6 +39,8 @@
     "spec:update": "node scripts/openapi.mjs --update && biome format --write test/contract/domeneshop-openapi.json",
     "banner:build": "node scripts/build-banner.mjs",
     "banner:check": "node scripts/build-banner.mjs --check",
+    "diagrams:build": "node scripts/build-diagrams.mjs",
+    "diagrams:check": "node scripts/build-diagrams.mjs --check",
     "demo:build": "vhs scripts/demo.tape && ffmpeg -loglevel error -y -i /tmp/domeneshop-demo/raw.gif -vf \"crop=iw:ih-197:0:197,pad=iw:ih+28:0:28:0x1e1e2e,split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=none\" .github/assets/demo.gif",
     "changeset": "changeset",
     "version": "changeset version && npm install --package-lock-only --ignore-scripts && node scripts/sync-version.mjs && biome format --write server.json mcpb/manifest.json",

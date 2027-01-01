@@ -1,15 +1,11 @@
 /**
  * Generates the README banners (`.github/assets/banner-{dark,light}.svg`) from one
- * template, so both themes stay in sync. The fonts are subset and embedded as WOFF2,
- * because GitHub serves the SVG through an `<img>` tag, which blocks every external
- * request.
+ * template, so both themes stay in sync.
  *
  * `--check` writes nothing and exits 1 when a banner on disk is stale or too big.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
-import subsetFont from "subset-font";
+import { ASSET_DIR, embedFont, PLEX_MONO, THEMES } from "./svg-style.mjs";
 
 const MAX_BANNER_BYTES = 40_000;
 const CHECK_ONLY = process.argv.includes("--check");
@@ -18,42 +14,7 @@ const TITLE = "Domeneshop MCP";
 const TAGLINE = "Manage your domains by asking your AI assistant";
 const LICENSE_LABEL = "OPEN SOURCE · MIT";
 
-const THEMES = {
-  dark: {
-    background: "#151619",
-    ink: "#e9ebef",
-    soft: "#cfd1d5",
-    muted: "#9b9ea5",
-    line: "#2e3034",
-    accent: "#a29aff",
-    corner: "#968dfd",
-    gridOpacity: "0.45",
-  },
-  light: {
-    background: "#ebeff2",
-    ink: "#101214",
-    soft: "#3b3d40",
-    muted: "#5c6166",
-    line: "#caced3",
-    accent: "#4d4691",
-    corner: "#968dfd",
-    gridOpacity: "0.7",
-  },
-};
-
-/** @typedef {typeof THEMES.dark} Theme */
-
-const ASSET_DIR = fileURLToPath(new URL("../.github/assets/", import.meta.url));
-const require = createRequire(import.meta.url);
-
-/** @param {string} specifier */
-const readFont = (specifier) => readFileSync(require.resolve(specifier));
-
-/** @param {{ family: string, weight: number, style: string, specifier: string, characters: string }} font */
-const embedFont = async ({ family, weight, style, specifier, characters }) => {
-  const subset = await subsetFont(readFont(specifier), characters, { targetFormat: "woff2" });
-  return `@font-face { font-family: "${family}"; font-weight: ${weight}; font-style: ${style}; src: url(data:font/woff2;base64,${subset.toString("base64")}) format("woff2"); }`;
-};
+/** @typedef {import("./svg-style.mjs").Theme} Theme */
 
 /** @param {Theme} t @param {string} fontFaces */
 const render = (
@@ -110,12 +71,12 @@ const render = (
 const PLEX_FONTS = [
   {
     weight: 400,
-    specifier: "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2",
+    specifier: PLEX_MONO[400],
     characters: `${TAGLINE}${LICENSE_LABEL}by mlz.`,
   },
   {
     weight: 700,
-    specifier: "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-700-normal.woff2",
+    specifier: PLEX_MONO[700],
     characters: "@domeneshop-mcp",
   },
 ];
