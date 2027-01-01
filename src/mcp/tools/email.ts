@@ -23,7 +23,7 @@ export function registerEmailTools(server: ToolRegistrar, client: DomeneshopClie
         "Checks one domain per call; to check every domain, call list_domains and then this tool for each. " +
         "Looks only at records stored at Domeneshop: it does not query public DNS or follow SPF includes, " +
         "and skips the checks when dns_managed_here is false.",
-      inputSchema: z.object({ domain_id: domainIdField }),
+      inputSchema: z.strictObject({ domain_id: domainIdField }),
       outputSchema: emailDnsOutput,
       ...readOnly("Check email DNS"),
     },

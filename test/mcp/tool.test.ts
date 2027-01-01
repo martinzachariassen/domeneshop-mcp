@@ -6,6 +6,7 @@ const ARGS_BY_TOOL: Record<string, Record<string, unknown>> = {
   list_domains: {},
   get_domain: { domain_id: 42 },
   list_dns_records: { domain_id: 42 },
+  find_dns_records: { type: "A" },
   get_dns_record: { domain_id: 42, record_id: 7 },
   create_dns_record: { domain_id: 42, host: "www", type: "A", data: "192.0.2.1" },
   update_dns_record: { domain_id: 42, record_id: 7, host: "www", type: "A", data: "192.0.2.1" },

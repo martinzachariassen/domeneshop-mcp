@@ -73,6 +73,17 @@ Do this at least as long in advance as the old TTL, usually an hour. When you
 then change the address, visitors follow within minutes. Raise the TTL again
 afterwards.
 
+## Move to a new server
+
+> Which of my names point to 192.0.2.1?
+
+The assistant looks through all your domains. Check the list, and then:
+
+> Change all of those to 192.0.2.50
+
+This is one change per record, so let it finish and ask the first question again
+to confirm that none are left.
+
 ## Keep track of domains and invoices
 
 > Which of my domains renew in the next three months?
@@ -85,4 +96,10 @@ afterwards.
 > change anything.
 
 The assistant can only guess what is in use. Keep the list, and delete one record
-at a time, because deleted records cannot be restored.
+at a time, so it is easy to see what to put back.
+
+## Undo a change
+
+> That was wrong. Put the record back the way it was.
+
+This works in the same chat, where the assistant can still see the old values.

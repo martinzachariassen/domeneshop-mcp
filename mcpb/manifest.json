@@ -68,6 +68,10 @@
       "description": "List DNS records for a domain"
     },
     {
+      "name": "find_dns_records",
+      "description": "Find DNS records across all domains by value, host or type"
+    },
+    {
       "name": "get_dns_record",
       "description": "Get one DNS record"
     },

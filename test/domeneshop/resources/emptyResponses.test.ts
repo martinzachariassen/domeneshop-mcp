@@ -46,6 +46,21 @@ describe("responses with an empty body", () => {
     });
   });
 
+  it("warns that a create answered without a body may still have been applied", async () => {
+    await withTestServer(
+      (_req, res) => {
+        res.writeHead(201);
+        res.end();
+      },
+      async (server) => {
+        const client = new DomeneshopClient("token", "secret", { baseUrl: server.baseUrl });
+        await expect(client.dns.create(1, { host: "@", type: "TXT", data: "x" })).rejects.toThrow(
+          "may still have been applied",
+        );
+      },
+    );
+  });
+
   it("fails clearly when a created DNS record comes back without an id", async () => {
     await withBody({}, async (client) => {
       await expect(client.dns.create(1, { host: "@", type: "TXT", data: "x" })).rejects.toThrow(

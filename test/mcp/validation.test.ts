@@ -8,6 +8,7 @@ const VALID: Record<string, Args> = {
   list_domains: {},
   get_domain: { domain_id: 42 },
   list_dns_records: { domain_id: 42 },
+  find_dns_records: { data: "192.0.2.1" },
   get_dns_record: { domain_id: 42, record_id: 7 },
   create_dns_record: { domain_id: 42, host: "www", type: "A", data: "192.0.2.1" },
   update_dns_record: { domain_id: 42, record_id: 7, host: "www", type: "A", data: "192.0.2.1" },
@@ -28,7 +29,6 @@ const VALID: Record<string, Args> = {
 const DOMAIN_TOOLS = Object.keys(VALID).filter((tool) => "domain_id" in (VALID[tool] ?? {}));
 const RECORD_ID_TOOLS = Object.keys(VALID).filter((tool) => "record_id" in (VALID[tool] ?? {}));
 const DNS_WRITE_TOOLS = ["create_dns_record", "update_dns_record", "upsert_dns_record"];
-const WRITE_TOOLS = Object.keys(VALID).filter((tool) => !/^(list|get|check)_/.test(tool));
 const FORWARD_HOST_TOOLS = ["get_forward", "create_forward", "update_forward", "delete_forward"];
 const BAD_IDS: [string, unknown][] = [
   ["zero", 0],
@@ -102,7 +102,7 @@ const REJECTED: Case[] = [
     { domain_id: 42, record_id: 7 },
     "at least one field to change",
   ],
-  ...WRITE_TOOLS.map(
+  ...Object.keys(VALID).map(
     (tool): Case => [
       "an unknown argument",
       tool,
@@ -112,6 +112,9 @@ const REJECTED: Case[] = [
   ),
   ["patch type unknown", "patch_dns_record", { ...VALID["patch_dns_record"], type: "SPF" }, "type"],
   ["patch host empty", "patch_dns_record", { ...VALID["patch_dns_record"], host: "" }, "host"],
+  ["no filter", "find_dns_records", {}, "at least one filter"],
+  ["only blank filters", "find_dns_records", { data: " ", type: "" }, "at least one filter"],
+  ["find type unknown", "find_dns_records", { type: "SPF" }, "type"],
   ["list type unknown", "list_dns_records", { domain_id: 42, type: "SPF" }, "type"],
   ["list status unknown", "list_invoices", { status: "overdue" }, "status"],
   ["filter not a string", "list_domains", { filter: 5 }, "filter"],
@@ -407,7 +410,6 @@ describe("input validation", () => {
     ["empty myip", "update_dyndns", { myip: "" }],
     ["empty type filter", "list_dns_records", { type: "" }],
     ["empty status filter", "list_invoices", { status: "" }],
-    ["an unknown argument on a read tool", "list_dns_records", { TTL: 120 }],
   ])("accepts %s", async (_label, tool, extra) => {
     await withHarness(
       (req, res) => {
@@ -421,7 +423,7 @@ describe("input validation", () => {
         } else if (req.method === "POST") {
           res.writeHead(201, { Location: "/domains/42/forwards/www" });
           res.end();
-        } else if (req.method === "PUT") {
+        } else if (req.method === "PUT" || req.url?.endsWith("/forwards/www")) {
           sendJson(res, 200, { host: "www", url: "http://example.com", frame: false });
         } else {
           sendJson(res, 200, []);

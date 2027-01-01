@@ -17,16 +17,30 @@ function recordArgs(record: Record<string, unknown>): Args {
   return { domain_id: 1, ...fields };
 }
 
+/** On a host without records, since an exact duplicate is refused. */
+function newRecordArgs(record: Record<string, unknown>): Args {
+  return { ...recordArgs(record), host: "new" };
+}
+
 /** Valid arguments for every tool, and the operations each call must reach. */
 const CALLS: [string, Args, string[]][] = [
   ["list_domains", { filter: ".no" }, ["GET /domains"]],
   ["get_domain", { domain_id: 1 }, ["GET /domains/{domainId}"]],
   ["list_dns_records", { domain_id: 1, host: "www", type: "A" }, ["GET /domains/{domainId}/dns"]],
+  [
+    "find_dns_records",
+    { data: "192.0.2.1", type: "A" },
+    ["GET /domains", "GET /domains/{domainId}/dns"],
+  ],
   ["get_dns_record", { domain_id: 1, record_id: 1 }, ["GET /domains/{domainId}/dns/{recordId}"]],
   [
     "create_dns_record",
-    recordArgs(RECORDS.TXT),
-    ["POST /domains/{domainId}/dns", "GET /domains/{domainId}/dns/{recordId}"],
+    newRecordArgs(RECORDS.TXT),
+    [
+      "GET /domains/{domainId}/dns",
+      "POST /domains/{domainId}/dns",
+      "GET /domains/{domainId}/dns/{recordId}",
+    ],
   ],
   [
     "update_dns_record",
@@ -50,7 +64,7 @@ const CALLS: [string, Args, string[]][] = [
   [
     "delete_dns_record",
     { domain_id: 1, record_id: 1 },
-    ["DELETE /domains/{domainId}/dns/{recordId}"],
+    ["GET /domains/{domainId}/dns/{recordId}", "DELETE /domains/{domainId}/dns/{recordId}"],
   ],
   ["check_email_dns", { domain_id: 1 }, ["GET /domains/{domainId}", "GET /domains/{domainId}/dns"]],
   ["list_forwards", { domain_id: 1 }, ["GET /domains/{domainId}/forwards/"]],
@@ -59,14 +73,18 @@ const CALLS: [string, Args, string[]][] = [
   [
     "update_forward",
     { domain_id: 1, host: "www", url: "ftp://ftp.example.com", frame: true },
-    ["PUT /domains/{domainId}/forwards/{host}"],
+    ["GET /domains/{domainId}/forwards/{host}", "PUT /domains/{domainId}/forwards/{host}"],
   ],
   [
     "update_forward",
     { domain_id: 1, host: "www", url: "https://example.com" },
     ["GET /domains/{domainId}/forwards/{host}", "PUT /domains/{domainId}/forwards/{host}"],
   ],
-  ["delete_forward", { domain_id: 1, host: "www" }, ["DELETE /domains/{domainId}/forwards/{host}"]],
+  [
+    "delete_forward",
+    { domain_id: 1, host: "www" },
+    ["GET /domains/{domainId}/forwards/{host}", "DELETE /domains/{domainId}/forwards/{host}"],
+  ],
   ["list_invoices", { status: "settled" }, ["GET /invoices"]],
   ["get_invoice", { invoice_id: 1 }, ["GET /invoices/{invoiceId}"]],
   [
@@ -114,7 +132,10 @@ describe("MCP tools against the Domeneshop spec", () => {
   it.each(Object.entries(CLIENT_RECORDS))(
     "create_dns_record sends a %s record the spec accepts",
     async (_type, record) => {
-      const { result, violations } = await callAgainstSpec("create_dns_record", recordArgs(record));
+      const { result, violations } = await callAgainstSpec(
+        "create_dns_record",
+        newRecordArgs(record),
+      );
 
       expect(result.isError).not.toBe(true);
       expect(violations).toEqual([]);
@@ -137,7 +158,7 @@ describe("MCP tools against the Domeneshop spec", () => {
 
 describe("MCP tools with only the required arguments", () => {
   it.each<[string, Args]>([
-    ["create_dns_record", { domain_id: 1, host: "www", type: "A", data: "192.0.2.1" }],
+    ["create_dns_record", { domain_id: 1, host: "new", type: "A", data: "192.0.2.1" }],
     ["update_dns_record", { domain_id: 1, record_id: 1, host: "@", type: "TXT", data: "x" }],
     ["upsert_dns_record", { domain_id: 1, host: "new", type: "CNAME", data: "example.com" }],
     ["patch_dns_record", { domain_id: 1, record_id: 1, data: "192.0.2.2" }],
@@ -158,15 +179,19 @@ describe("output schemas accept every response the spec allows", () => {
     ["list_domains", {}, "domains", expect.arrayContaining([DOMAIN_FULL])],
     ["get_domain", { domain_id: 1 }, "id", DOMAIN_FULL.id],
     ["list_dns_records", { domain_id: 1 }, "records", Object.values(CLIENT_RECORDS)],
+    ["find_dns_records", { host: "www" }, "domains_searched", 2],
     ["get_dns_record", { domain_id: 1, record_id: 1 }, "data", RECORDS.A.data],
     ["check_email_dns", { domain_id: 1 }, "dns_managed_here", true],
     ["list_forwards", { domain_id: 1 }, "forwards", expect.arrayContaining([FORWARD_FULL])],
     ["get_forward", { domain_id: 1, host: "www" }, "url", FORWARD_FULL.url],
-    ["create_dns_record", recordArgs(RECORDS.A), "data", RECORDS.A.data],
-    ["patch_dns_record", { domain_id: 1, record_id: 1, ttl: 600 }, "data", RECORDS.A.data],
+    ["create_dns_record", newRecordArgs(RECORDS.A), "data", RECORDS.A.data],
+    ["update_dns_record", { ...recordArgs(RECORDS.A), record_id: 1 }, "previous", RECORDS.A],
+    ["patch_dns_record", { domain_id: 1, record_id: 1, ttl: 600 }, "previous", RECORDS.A],
+    ["delete_dns_record", { domain_id: 1, record_id: 1 }, "deleted", RECORDS.A],
     ["upsert_dns_record", recordArgs(RECORDS.A), "action", "updated"],
     ["create_forward", { domain_id: 1, ...FORWARD_FULL }, "host", FORWARD_FULL.host],
-    ["update_forward", { domain_id: 1, ...FORWARD_FULL }, "url", FORWARD_FULL.url],
+    ["update_forward", { domain_id: 1, ...FORWARD_FULL }, "previous", FORWARD_FULL],
+    ["delete_forward", { domain_id: 1, host: "www" }, "deleted", FORWARD_FULL],
     ["list_invoices", {}, "invoices", expect.arrayContaining([INVOICE_FULL, CREDIT_NOTE])],
     ["get_invoice", { invoice_id: 1 }, "status", INVOICE_FULL.status],
   ])("%s", async (name, args, field, expected) => {
