@@ -89,6 +89,26 @@ describe("checkEmailDns", () => {
       "no A or AAAA",
     ],
     [
+      "a target that exists only through names below it, which hides the wildcard",
+      [
+        mx("mail.example.no"),
+        { host: "_25._tcp.mail", type: "TLSA", data: "ab" },
+        { host: "*", type: "A", data: "192.0.2.1" },
+      ],
+      "fail",
+      "no A or AAAA",
+    ],
+    [
+      "a target below a name that stops the wildcard",
+      [
+        mx("mx.b.example.no"),
+        { host: "b", type: "A", data: "192.0.2.1" },
+        { host: "*", type: "A", data: "192.0.2.1" },
+      ],
+      "fail",
+      "no A or AAAA",
+    ],
+    [
       "a target in a delegated subdomain",
       [mx("mail.sub.example.no"), { host: "sub", type: "NS", data: "ns1.example.net" }],
       "pass",
@@ -237,6 +257,9 @@ describe("checkEmailDns", () => {
       "warning",
       "no public key",
     ],
+    ["a key of another version", [txt("s1._domainkey", "v=DKIM2; p=abc")], "warning", "v="],
+    ["a key that is not base64", [txt("s1._domainkey", "p=not base64!")], "warning", "invalid"],
+    ["a key with spaces", [txt("s1._domainkey", "p=MIIB IjAN==")], "pass", "1 DKIM key"],
     ["a revoked key next to a valid one", [txt("s0._domainkey", "p="), DKIM], "pass", "1 DKIM key"],
     [
       "a CNAME",

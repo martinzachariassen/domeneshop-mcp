@@ -3,7 +3,7 @@ import type { DNSRecord, Domain, DomeneshopClient } from "../../domeneshop/index
 import { RECORD_TYPES } from "../../domeneshop/index.js";
 import { additive, destructive, readOnly } from "../annotations.js";
 import { mapConcurrently } from "../concurrency.js";
-import { isDnsManagedHere } from "../emailDns.js";
+import { isDnsManagedHere, normalizeHost } from "../emailDns.js";
 import {
   domainIdField,
   hostField,
@@ -19,6 +19,7 @@ import {
   replacedRecordOutput,
 } from "../outputs.js";
 import {
+  dataContains,
   isSameRecord,
   mergeRecord,
   pickRecord,
@@ -28,6 +29,7 @@ import {
 import type { ToolRegistrar } from "../registry.js";
 import { jsonResult, listResult } from "../result.js";
 import { toolHandler } from "../tool.js";
+import { keepingOldValues } from "../uncertainWrite.js";
 import { inTurn } from "../writeQueue.js";
 
 const MAX_DOMAINS_READ_AT_ONCE = 4;
@@ -103,7 +105,7 @@ async function readBack(
   }
 }
 
-/** Filters again after the API's host/type filter, in case that filter is looser than an exact match. */
+/** Compares the host here, since the API documents no rules for how its own filter treats case. */
 async function findRecords(
   client: DomeneshopClient,
   domainId: number,
@@ -111,10 +113,10 @@ async function findRecords(
   type: string,
   signal: AbortSignal,
 ): Promise<DNSRecord[]> {
-  const records = await client.dns.list(domainId, { host, type }, { signal });
+  const records = await client.dns.list(domainId, { type }, { signal });
   return records.filter(
     (record) =>
-      record.host.toLowerCase() === host.toLowerCase() && record.type.toUpperCase() === type,
+      normalizeHost(record.host) === normalizeHost(host) && record.type.toUpperCase() === type,
   );
 }
 
@@ -126,7 +128,6 @@ interface RecordFilter {
 
 type DomainSearch = { domain: Domain; records: DNSRecord[] } | { domain: Domain; error: unknown };
 
-/** Compares the host here, since the API documents no rules for how its own filter treats case. */
 async function searchDomain(
   client: DomeneshopClient,
   domain: Domain,
@@ -137,8 +138,8 @@ async function searchDomain(
     const records = await client.dns.list(domain.id, { type: filter.type }, { signal });
     const matching = records.filter(
       (record) =>
-        record.data.toLowerCase().includes(filter.data.toLowerCase()) &&
-        (filter.host === "" || record.host.toLowerCase() === filter.host.toLowerCase()),
+        dataContains(record, filter.data) &&
+        (filter.host === "" || normalizeHost(record.host) === normalizeHost(filter.host)),
     );
     return { domain, records: matching };
   } catch (error) {
@@ -293,7 +294,9 @@ export function registerDNSTools(server: ToolRegistrar, client: DomeneshopClient
       validateRecord(record);
       return inTurn(client, args.domain_id, signal, async () => {
         const previous = await client.dns.get(args.domain_id, args.record_id, { signal });
-        await client.dns.update(args.domain_id, args.record_id, record, { signal });
+        await keepingOldValues(previous, () =>
+          client.dns.update(args.domain_id, args.record_id, record, { signal }),
+        );
         const stored = await readBack(client, args.domain_id, args.record_id, record, signal);
         return jsonResult({ ...stored, previous });
       });
@@ -326,7 +329,9 @@ export function registerDNSTools(server: ToolRegistrar, client: DomeneshopClient
         const previous = await client.dns.get(args.domain_id, args.record_id, { signal });
         const record = mergeRecord(previous, args);
         validateRecord(record);
-        await client.dns.update(args.domain_id, args.record_id, record, { signal });
+        await keepingOldValues(previous, () =>
+          client.dns.update(args.domain_id, args.record_id, record, { signal }),
+        );
         const stored = await readBack(client, args.domain_id, args.record_id, record, signal);
         return jsonResult({ ...stored, previous });
       });
@@ -374,8 +379,11 @@ export function registerDNSTools(server: ToolRegistrar, client: DomeneshopClient
         if (existing?.id !== undefined) {
           const merged = mergeRecord(existing, record);
           validateRecord(merged);
-          await client.dns.update(args.domain_id, existing.id, merged, { signal });
-          const stored = await readBack(client, args.domain_id, existing.id, merged, signal);
+          const id = existing.id;
+          await keepingOldValues(existing, () =>
+            client.dns.update(args.domain_id, id, merged, { signal }),
+          );
+          const stored = await readBack(client, args.domain_id, id, merged, signal);
           return jsonResult({ action: "updated", record: stored, previous: existing });
         }
 
@@ -402,7 +410,7 @@ export function registerDNSTools(server: ToolRegistrar, client: DomeneshopClient
     toolHandler(async ({ domain_id, record_id }, { signal }) => {
       return inTurn(client, domain_id, signal, async () => {
         const deleted = await client.dns.get(domain_id, record_id, { signal });
-        await client.dns.delete(domain_id, record_id, { signal });
+        await keepingOldValues(deleted, () => client.dns.delete(domain_id, record_id, { signal }));
         const message = `DNS record ${String(record_id)} deleted from domain ${String(domain_id)}.`;
         return jsonResult({ message, deleted });
       });
