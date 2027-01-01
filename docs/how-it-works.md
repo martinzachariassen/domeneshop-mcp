@@ -92,7 +92,8 @@ assistant, so you can:
 - **Before a big change**, ask *"List all DNS records for example.no"* and keep
   the answer somewhere safe, since a chat can be lost.
 - **Avoid changing the same domain from two apps at once.** The server makes its
-  own changes one at a time, but cannot see what another app is doing.
+  own changes one at a time (dynamic DNS updates excepted), but cannot see what
+  another app is doing.
 - Expect a delay. Others may see the old value until its [TTL](#dns-words) runs
   out, usually within an hour.
 

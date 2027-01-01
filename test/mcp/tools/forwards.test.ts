@@ -231,4 +231,56 @@ describe("forward tools", () => {
       },
     );
   });
+
+  it("does not claim a hyphenated forward is deleted because a retry got a 404", async () => {
+    const forward = { host: "my-app", url: "https://example.no", frame: false };
+    let deletes = 0;
+    const handler: Handler = (req, res) => {
+      if (req.method === "DELETE") {
+        deletes++;
+        sendJson(res, deletes === 1 ? 502 : 404, {});
+      } else if (req.url?.endsWith("/forwards/")) {
+        sendJson(res, 200, [forward]);
+      } else {
+        sendJson(res, 404, {});
+      }
+    };
+    await withHarness(handler, async (harness) => {
+      const result = await harness.client.callTool({
+        name: "delete_forward",
+        arguments: { domain_id: 42, host: "my-app" },
+      });
+
+      expect(deletes).toBe(2);
+      expect(result.isError).toBe(true);
+      expect(resultText(result)).toContain("contains a hyphen");
+    });
+  });
+
+  it("creates a forward only after an earlier delete of it has finished", async () => {
+    const order: string[] = [];
+    const handler: Handler = (req, res) => {
+      order.push(req.method ?? "");
+      if (req.method === "GET") {
+        sendJson(res, 200, { host: "www", url: "https://old.example.no", frame: false });
+      } else {
+        res.writeHead(req.method === "POST" ? 201 : 204);
+        res.end();
+      }
+    };
+    await withHarness(handler, async (harness) => {
+      await Promise.all([
+        harness.client.callTool({
+          name: "delete_forward",
+          arguments: { domain_id: 42, host: "www" },
+        }),
+        harness.client.callTool({
+          name: "create_forward",
+          arguments: { domain_id: 42, host: "www", url: "https://new.example.no" },
+        }),
+      ]);
+
+      expect(order).toEqual(["GET", "DELETE", "POST"]);
+    });
+  });
 });

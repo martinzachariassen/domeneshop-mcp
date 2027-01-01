@@ -159,7 +159,7 @@ function checkDkim(records: readonly DNSRecord[], receivesMail: boolean): EmailC
     );
   });
   const found = [...keys, ...delegated];
-  const usable = keys.filter((record) => Boolean(parseTags(txtValue(record.data)).get("p")));
+  const usable = keys.filter((record) => isUsableDkimKey(parseTags(txtValue(record.data))));
 
   if (usable.length > 0) {
     return summarize("dkim", found, [], `${count(usable.length, "DKIM key")} found.`);
@@ -187,7 +187,8 @@ function checkDkim(records: readonly DNSRecord[], receivesMail: boolean): EmailC
     return summarize("dkim", found, [
       {
         status: "warning",
-        message: "The DKIM records have no public key (empty or missing 'p='), so none is usable.",
+        message:
+          "The DKIM records have no public key (empty, missing or invalid 'p=', or a 'v=' other than DKIM1), so none is usable.",
       },
     ]);
   }
@@ -383,7 +384,7 @@ function hasType(record: DNSRecord, type: string): boolean {
 }
 
 /** Converts only non-ASCII hosts: `domainToASCII` reads a numeric label as an IPv4 address. */
-function normalizeHost(host: string): string {
+export function normalizeHost(host: string): string {
   const name = host.trim().toLowerCase() || "@";
   const isAscii = /^[!-~]+$/.test(name);
   return isAscii ? name : domainToASCII(name) || name;
@@ -395,6 +396,13 @@ function isAddress(record: DNSRecord): boolean {
 
 function isNullMx(record: DNSRecord): boolean {
   return record.data.trim() === ".";
+}
+
+/** RFC 6376 section 3.6.1: `v` is optional, but must be DKIM1, and `p` is base64 with optional spaces. */
+function isUsableDkimKey(tags: ReadonlyMap<string, string>): boolean {
+  const version = tags.get("v") ?? "DKIM1";
+  const key = (tags.get("p") ?? "").replaceAll(/\s/g, "");
+  return version === "DKIM1" && /^[a-z0-9+/]+=*$/i.test(key);
 }
 
 function isDkimSelector(host: string): boolean {
@@ -423,24 +431,21 @@ function isDelegated(host: string, records: readonly DNSRecord[]): boolean {
   );
 }
 
-/** The records at the host itself or, when it has none, at the nearest wildcard above it. */
+/**
+ * The records at the host itself or, when the name does not exist, at the
+ * wildcard directly below its closest existing parent (RFC 4592). A name also
+ * exists when there are only records below it.
+ */
 function recordsAnswering(host: string, records: readonly DNSRecord[]): DNSRecord[] {
-  const wildcards =
-    host === "@"
-      ? []
-      : [
-          ...selfAndParents(host)
-            .slice(1)
-            .map((name) => `*.${name}`),
-          "*",
-        ];
-  for (const name of [host, ...wildcards]) {
-    const found = records.filter((record) => normalizeHost(record.host) === name);
-    if (found.length > 0) {
-      return found;
-    }
+  const at = (name: string): DNSRecord[] =>
+    records.filter((record) => normalizeHost(record.host) === name);
+  const exists = (name: string): boolean =>
+    records.some((record) => `.${normalizeHost(record.host)}`.endsWith(`.${name}`));
+  if (host === "@" || exists(host)) {
+    return at(host);
   }
-  return [];
+  const closestParent = selfAndParents(host).slice(1).find(exists);
+  return at(closestParent === undefined ? "*" : `*.${closestParent}`);
 }
 
 function count(amount: number, noun: string): string {

@@ -69,11 +69,18 @@ export class ForwardsResource {
     }
   }
 
+  /**
+   * After a lost attempt, the transport reads a 404 as "already deleted". For a
+   * host with a hyphen a 404 proves nothing, so the list decides.
+   */
   async delete(domainId: number, host: string, call: CallOptions = {}): Promise<void> {
     try {
       await this.transport.request("DELETE", forwardPath(domainId, host), { signal: call.signal });
     } catch (error) {
       throw await this.explainNotFound(error, domainId, host, "delete", call);
+    }
+    if (host.includes("-") && (await this.find(domainId, host, call))) {
+      throw unreachableForward(host, "delete", "");
     }
   }
 
@@ -96,19 +103,23 @@ export class ForwardsResource {
     if (!isNotFound(error) || !(await this.find(domainId, host, call))) {
       return error;
     }
-    const reason = host.includes("-")
-      ? "the Domeneshop API cannot address forwards whose host contains a hyphen"
-      : "the Domeneshop API did not find it by host";
-    return new DomeneshopApiError(
-      404,
-      error.body,
-      `The forward for '${host}' exists, but ${reason}. ${capitalize(action)} it in the Domeneshop control panel instead`,
-    );
+    return unreachableForward(host, action, error.body);
   }
 }
 
 function isNotFound(error: unknown): error is DomeneshopApiError {
   return error instanceof DomeneshopApiError && error.statusCode === 404;
+}
+
+function unreachableForward(host: string, action: string, body: string): DomeneshopApiError {
+  const reason = host.includes("-")
+    ? "the Domeneshop API cannot address forwards whose host contains a hyphen"
+    : "the Domeneshop API did not find it by host";
+  return new DomeneshopApiError(
+    404,
+    body,
+    `The forward for '${host}' exists, but ${reason}. ${capitalize(action)} it in the Domeneshop control panel instead`,
+  );
 }
 
 function capitalize(text: string): string {

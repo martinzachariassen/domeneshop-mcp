@@ -1,7 +1,7 @@
 import { isIP } from "node:net";
 import { domainToASCII } from "node:url";
 import { CAA_TAGS, type DNSRecord } from "../domeneshop/index.js";
-import { txtValue } from "./emailDns.js";
+import { normalizeHost, txtValue } from "./emailDns.js";
 import { isUnscopedIP } from "./fields.js";
 
 /** Every writable DNS record field; `id` is read-only. */
@@ -85,12 +85,38 @@ export function isSameRecord(a: DNSRecord, b: DNSRecord): boolean {
 
 function comparableData(type: string, data: string): string {
   if (TYPES_WITH_HOSTNAME_DATA.has(type) && data !== ".") {
-    return data.replace(/\.$/, "").toLowerCase();
+    return normalizeHost(data.replace(/\.$/, ""));
   }
-  if (type === "AAAA" && isIP(data) === 6 && isUnscopedIP(data)) {
-    return new URL(`http://[${data}]`).hostname;
+  if (type === "AAAA") {
+    return canonicalIPv6(data) ?? data;
+  }
+  if (type === "DS" || type === "TLSA") {
+    return data.toLowerCase();
   }
   return type === "TXT" ? txtValue(data) : data;
+}
+
+function canonicalIPv6(address: string): string | undefined {
+  return isIP(address) === 6 && isUnscopedIP(address)
+    ? new URL(`http://[${address}]`).hostname
+    : undefined;
+}
+
+/**
+ * Whether the record's value contains `text`, ignoring case, in any spelling
+ * that means the same. A hostname is also compared with its final dot, so the
+ * dot is never stripped from `text`: `192.0.2.` must not match `192.0.20.1`.
+ */
+export function dataContains(record: DNSRecord, text: string): boolean {
+  const type = record.type.toUpperCase();
+  const stored = [record.data, comparableData(type, record.data)];
+  if (TYPES_WITH_HOSTNAME_DATA.has(type)) {
+    stored.push(`${comparableData(type, record.data)}.`);
+  }
+  const wanted = text === "" ? [""] : [text, normalizeHost(text), canonicalIPv6(text) ?? text];
+  return stored.some((value) =>
+    wanted.some((spelling) => value.toLowerCase().includes(spelling.toLowerCase())),
+  );
 }
 
 function comparable(value: unknown): string {

@@ -627,4 +627,34 @@ describe("upsert_dns_record", () => {
       expect(harness.apiServer.requests.every((r) => r.method === "GET")).toBe(true);
     });
   });
+
+  it.each<[string, DNSRecord, Record<string, unknown>]>([
+    [
+      "a TLSA hash in capitals",
+      { id: 1, host: "_25._tcp", type: "TLSA", data: "abcd", usage: 3, selector: 1, dtype: 1 },
+      { host: "_25._tcp", type: "TLSA", data: "ABCD", usage: 3, selector: 1, dtype: 1 },
+    ],
+    [
+      "a target with Norwegian letters",
+      { id: 1, host: "www", type: "CNAME", data: "xn--blbr-roah.no" },
+      { host: "www", type: "CNAME", data: "blåbær.no" },
+    ],
+    [
+      "a host in capitals, even if the API's own filter is case-sensitive",
+      { id: 1, host: "www", type: "A", data: "192.0.2.1" },
+      { host: "WWW", type: "A", data: "192.0.2.1" },
+    ],
+  ])("does not create a duplicate of %s", async (_label, stored, args) => {
+    const zone = fakeZone([stored]);
+    await withHarness(zone.handler, async (harness) => {
+      const result = await harness.client.callTool({
+        name: "create_dns_record",
+        arguments: { domain_id: 42, ...args },
+      });
+
+      expect(result.isError).toBe(true);
+      expect(resultText(result)).toContain("already exists");
+      expect(zone.records.size).toBe(1);
+    });
+  });
 });
