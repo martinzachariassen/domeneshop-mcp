@@ -15,7 +15,7 @@ describe("tool filtering", () => {
       ok,
       async (harness) => {
         const tools = await listToolsByName(harness.client);
-        expect(tools.size).toBe(9);
+        expect(tools.size).toBe(10);
         for (const tool of tools.values()) {
           expect(tool.annotations?.readOnlyHint, tool.name).toBe(true);
         }
@@ -62,7 +62,7 @@ describe("tool filtering", () => {
       ok,
       async (harness) => {
         const tools = await listToolsByName(harness.client);
-        expect(tools.size).toBe(7);
+        expect(tools.size).toBe(8);
         expect(tools.has("list_invoices")).toBe(false);
       },
       {

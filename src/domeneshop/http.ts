@@ -6,7 +6,7 @@ const DEFAULT_MAX_RETRIES = 2;
 const DEFAULT_RETRY_BASE_DELAY_MS = 500;
 const DEFAULT_USER_AGENT = `domeneshop-mcp/${VERSION} (+https://github.com/martinzachariassen/domeneshop-mcp)`;
 const MAX_ERROR_DETAIL_LENGTH = 500;
-/** Upper bound on any single wait, so a hostile Retry-After cannot stall a tool call. */
+/** Upper bound on any single wait; a longer Retry-After ends the call at once instead of stalling it. */
 const MAX_RETRY_DELAY_MS = 30_000;
 
 const RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
@@ -22,6 +22,11 @@ const STATUS_HINTS: Record<number, string> = {
   412: "Precondition failed; a forward's host cannot be changed, so delete the forward and create it again for the new host.",
   429: "Rate limited by the Domeneshop API; wait a moment and try again.",
 };
+/** For a create whose outcome is unknown: repeating it blindly could make a duplicate. */
+export const MAY_HAVE_BEEN_APPLIED =
+  "The request may still have been applied; check with the matching list tool before retrying";
+/** A gateway gave up waiting, so the API may have handled the request anyway. */
+const OUTCOME_UNKNOWN_STATUSES = new Set([502, 504]);
 const SERVER_ERROR_HINT = "The Domeneshop API had an internal error; try again later.";
 
 export class DomeneshopApiError extends Error {
@@ -167,7 +172,7 @@ export class HttpTransport {
           throw networkError;
         }
         earlierAttemptLost = true;
-        await sleep(this.backoffDelay(attempt, null), options.signal);
+        await sleep(this.backoffDelay(attempt, undefined), options.signal);
         continue;
       }
       this.emit(method, path, response.status, started, attempt);
@@ -178,14 +183,21 @@ export class HttpTransport {
         if (deleteAlreadyApplied) {
           return { data: undefined, headers: response.headers };
         }
-        if (retriesLeft && isRetryable(response.status, idempotent)) {
-          await sleep(
-            this.backoffDelay(attempt, response.headers.get("Retry-After")),
-            options.signal,
-          );
+        earlierAttemptLost ||= OUTCOME_UNKNOWN_STATUSES.has(response.status);
+        const requestedWaitMs = parseRetryAfter(response.headers.get("Retry-After"));
+        const retryable = isRetryable(response.status, idempotent);
+        const waitTooLong = retryable && (requestedWaitMs ?? 0) > MAX_RETRY_DELAY_MS;
+        if (retriesLeft && retryable && !waitTooLong) {
+          await sleep(this.backoffDelay(attempt, requestedWaitMs), options.signal);
           continue;
         }
-        throw new DomeneshopApiError(response.status, text);
+        throw new DomeneshopApiError(
+          response.status,
+          text,
+          waitTooLong
+            ? `The Domeneshop API asks clients to wait ${String(Math.ceil((requestedWaitMs ?? 0) / 1000))} seconds before trying again.`
+            : uncertainOutcomeHint(response.status, idempotent),
+        );
       }
 
       const decodeJson = options.decodeJson ?? true;
@@ -196,7 +208,7 @@ export class HttpTransport {
         return { data: JSON.parse(text) as T, headers: response.headers };
       } catch (error) {
         throw new Error(
-          `domeneshop: ${method} ${path} returned status ${String(response.status)} with a body that is not valid JSON: ${truncate(text)}`,
+          `domeneshop: ${method} ${path} returned status ${String(response.status)} with a body that is not valid JSON: ${truncate(text)}${idempotent ? "" : `. ${MAY_HAVE_BEEN_APPLIED}`}`,
           { cause: error },
         );
       }
@@ -208,10 +220,9 @@ export class HttpTransport {
     return caller ? AbortSignal.any([timeout, caller]) : timeout;
   }
 
-  private backoffDelay(attempt: number, retryAfter: string | null): number {
-    const fromHeader = parseRetryAfter(retryAfter);
-    if (fromHeader !== undefined) {
-      return Math.min(fromHeader, MAX_RETRY_DELAY_MS);
+  private backoffDelay(attempt: number, requestedWaitMs: number | undefined): number {
+    if (requestedWaitMs !== undefined) {
+      return requestedWaitMs;
     }
     const exponential = this.retryBaseDelayMs * 2 ** (attempt - 1);
     const jitter = Math.random() * this.retryBaseDelayMs;
@@ -270,6 +281,10 @@ function isRetryable(status: number, idempotent: boolean): boolean {
   return status === 429 || (idempotent && RETRYABLE_STATUSES.has(status));
 }
 
+function uncertainOutcomeHint(status: number, idempotent: boolean): string | undefined {
+  return status >= 500 && !idempotent ? MAY_HAVE_BEEN_APPLIED : undefined;
+}
+
 /**
  * A request without a response may still have been applied, so for a
  * non-idempotent one the message warns against blindly repeating it.
@@ -281,9 +296,7 @@ function toNetworkError(
   timeoutMs: number,
   idempotent: boolean,
 ): DomeneshopNetworkError {
-  const suffix = idempotent
-    ? ""
-    : ". The request may still have been applied; check with the matching list tool before retrying";
+  const suffix = idempotent ? "" : `. ${MAY_HAVE_BEEN_APPLIED}`;
   if (error instanceof DOMException && error.name === "TimeoutError") {
     return new DomeneshopNetworkError(
       `domeneshop: ${method} ${path} timed out after ${String(timeoutMs)} ms${suffix}`,

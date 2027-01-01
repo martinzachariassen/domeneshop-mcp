@@ -34,7 +34,7 @@ Two layers, kept separate:
 - `src/mcp/` — MCP surface. One `register*Tools` function per resource in `tools/`,
   wired together in `server.ts`. Shared input fields are in `fields.ts`, output
   schemas in `outputs.ts`, and DNS record handling (`pickRecord`, `mergeRecord`,
-  `validateRecord`) in `records.ts`.
+  `validateRecord`, `isSameRecord`) in `records.ts`.
 
 The package publishes only the `domeneshop-mcp` bin (`"exports": {}`); nothing in
 `src/` is a public API.
@@ -75,6 +75,9 @@ say that the server asks before a change: that is up to the client.
 - Reuse the shared fields in `mcp/fields.ts` (`domainIdField`, `hostField`,
   `uintField`, `ttlField`, …) and run `validateRecord()` from `mcp/records.ts`
   before any DNS write.
+- A tool that reads and then writes does both inside `inTurn()` from
+  `mcp/writeQueue.ts`, so parallel calls cannot undo each other. Tools that
+  update or delete return what was there before, as `previous` or `deleted`.
 - All tool input is validated before it reaches the API: the Zod shape handles
   single fields (IDs positive integers, ranges, enums, non-blank strings) and
   `validateRecord()` the rules that span fields. Every rule needs a case in

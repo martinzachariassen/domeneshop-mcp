@@ -26,7 +26,7 @@ exposed.
 
 ## Tools
 
-There are 18 tools: 9 that only read, and 9 that change something. **Access** is
+There are 19 tools: 10 that only read, and 9 that change something. **Access** is
 what each tool reports to your app, which uses it to decide when to ask you.
 
 | Area | Tool | Access | Description |
@@ -34,6 +34,7 @@ what each tool reports to your app, which uses it to decide when to ask you.
 | Domains | `list_domains` | Read-only | List all domains on the account, optionally filtered by name |
 | | `get_domain` | Read-only | Get a single domain by its Domeneshop domain ID |
 | DNS | `list_dns_records` | Read-only | List a domain's records, optionally filtered by host and type |
+| | `find_dns_records` | Read-only | Find records across all domains by value, host or type; names the domains it could not read |
 | | `get_dns_record` | Read-only | Get a single record by ID |
 | | `create_dns_record` | Adds | Create a record and return it as stored |
 | | `update_dns_record` | Overwrites | Replace a whole record (see [Good to know](#good-to-know)) |
@@ -55,12 +56,17 @@ what each tool reports to your app, which uses it to decide when to ask you.
 - **Changing a record:** `patch_dns_record` changes only the fields it is given.
   `update_dns_record` replaces the whole record: fields left out are dropped, and
   the TTL goes back to 3600 seconds.
+- **Old values:** tools that update or delete a record or forward return what was
+  there before, as `previous` or `deleted`.
 - **Several records of the same type:** `upsert_dns_record` refuses to guess when a
   host has more than one record of that type, which is normal for `MX` and `TXT`.
-  It lists them so the right one can be chosen.
+  It lists them so the right one can be chosen. It also refuses to replace a `TXT`
+  record with another value, since that may be your SPF record or a verification
+  code.
+- **Duplicates:** `create_dns_record` refuses a record that already exists. Another
+  value for the same host and type is fine.
 - **Checks before sending:** TTL, IP addresses, URLs and the fields each record
-  type needs are checked first. Tools that change something also reject arguments
-  they don't know.
+  type needs are checked first. Arguments a tool doesn't know are rejected.
 
 ## Record types
 

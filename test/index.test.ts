@@ -98,7 +98,7 @@ describe("CLI entry point", () => {
     await client.connect(transport);
     try {
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(9);
+      expect(tools).toHaveLength(10);
       expect(tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true);
     } finally {
       await client.close();

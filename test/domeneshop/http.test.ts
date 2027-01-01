@@ -261,6 +261,61 @@ describe("HttpTransport", () => {
     );
   });
 
+  it.each<[string, number, string]>([
+    ["a 504", 504, ""],
+    ["a 500", 500, ""],
+    ["a success with a body that is not JSON", 201, "<html>"],
+  ])(
+    "warns that a POST answered with %s may still have been applied",
+    async (_label, status, body) => {
+      await withTestServer(
+        (_req, res) => {
+          res.writeHead(status);
+          res.end(body);
+        },
+        async (server) => {
+          const transport = new HttpTransport("token", "secret", { baseUrl: server.baseUrl });
+          await expect(transport.request("POST", "/things", { body: {} })).rejects.toThrow(
+            "may still have been applied",
+          );
+          expect(server.requests).toHaveLength(1);
+        },
+      );
+    },
+  );
+
+  it("does not warn about a POST the API rejected", async () => {
+    await withTestServer(
+      (_req, res) => {
+        res.writeHead(400);
+        res.end();
+      },
+      async (server) => {
+        const transport = new HttpTransport("token", "secret", { baseUrl: server.baseUrl });
+        await expect(transport.request("POST", "/things")).rejects.toThrow(
+          /^(?!.*may still have been applied)/,
+        );
+      },
+    );
+  });
+
+  it.each([429, 503])(
+    "gives up at once on a %d that asks for a longer wait than allowed",
+    async (status) => {
+      await withTestServer(
+        (_req, res) => {
+          res.writeHead(status, { "Retry-After": "120" });
+          res.end();
+        },
+        async (server) => {
+          const transport = new HttpTransport("token", "secret", { baseUrl: server.baseUrl });
+          await expect(transport.request("GET", "/limited")).rejects.toThrow("wait 120 seconds");
+          expect(server.requests).toHaveLength(1);
+        },
+      );
+    },
+  );
+
   it("does not retry other client errors", async () => {
     await withTestServer(
       (_req, res) => {
@@ -359,6 +414,34 @@ describe("HttpTransport", () => {
           data: undefined,
         });
         expect(server.requests).toHaveLength(3);
+      },
+    );
+  });
+
+  it.each([
+    [502, true],
+    [504, true],
+    [503, false],
+    [429, false],
+  ])("after a %d on a DELETE, a 404 counts as deleted: %s", async (firstStatus, deleted) => {
+    let calls = 0;
+    await withTestServer(
+      (_req, res) => {
+        calls++;
+        res.writeHead(calls === 1 ? firstStatus : 404);
+        res.end();
+      },
+      async (server) => {
+        const transport = new HttpTransport("token", "secret", {
+          baseUrl: server.baseUrl,
+          retryBaseDelayMs: 1,
+        });
+        const outcome = await transport.request("DELETE", "/things/1").then(
+          () => true,
+          () => false,
+        );
+        expect(outcome).toBe(deleted);
+        expect(server.requests).toHaveLength(2);
       },
     );
   });

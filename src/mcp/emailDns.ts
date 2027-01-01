@@ -1,6 +1,7 @@
 import { isIP } from "node:net";
 import { domainToASCII } from "node:url";
 import type { DNSRecord, Domain } from "../domeneshop/index.js";
+import { spfFindings } from "./spf.js";
 
 export const EMAIL_CHECKS = ["mx", "spf", "dkim", "dmarc"] as const;
 
@@ -16,13 +17,11 @@ export interface EmailCheck {
   records: DNSRecord[];
 }
 
-interface Finding {
+export interface Finding {
   status: CheckStatus;
   message: string;
 }
 
-const MAX_SPF_LOOKUPS = 10;
-const SPF_LOOKUP_TERMS: ReadonlySet<string> = new Set(["include", "a", "mx", "ptr", "exists"]);
 const DMARC_POLICIES: ReadonlySet<string> = new Set(["none", "quarantine", "reject"]);
 const ADDRESS_TYPES: ReadonlySet<string> = new Set(["A", "AAAA", "ANAME"]);
 
@@ -62,8 +61,16 @@ export function txtValue(data: string): string {
 
 function checkMx(domain: string, mx: DNSRecord[], records: readonly DNSRecord[]): EmailCheck {
   if (mx.length === 0) {
+    const hasAddress = records.some(
+      (record) => normalizeHost(record.host) === "@" && isAddress(record),
+    );
     return summarize("mx", mx, [
-      { status: "info", message: "No MX record, so the domain is not set up to receive email." },
+      {
+        status: "info",
+        message: hasAddress
+          ? "No MX record, so senders try the address of the domain itself. If it should receive no email, add a null MX record: priority 0 and data '.'."
+          : "No MX record, so the domain is not set up to receive email.",
+      },
     ]);
   }
   if (mx.every(isNullMx)) {
@@ -100,19 +107,18 @@ function mxTargetProblem(
   if (host === undefined || isDelegated(host, records)) {
     return undefined;
   }
-  const atHost = records.filter((record) => normalizeHost(record.host) === host);
-  if (atHost.some((record) => hasType(record, "CNAME"))) {
+  const answers = recordsAnswering(host, records);
+  if (answers.some((record) => hasType(record, "CNAME"))) {
     return `MX target ${target} is a CNAME; it must have its own A or AAAA record.`;
   }
-  const resolves =
-    atHost.some((record) => ADDRESS_TYPES.has(record.type.toUpperCase())) ||
-    (atHost.length === 0 && isCoveredByWildcard(host, records));
-  return resolves ? undefined : `MX target ${target} has no A or AAAA record in this zone.`;
+  return answers.some(isAddress)
+    ? undefined
+    : `MX target ${target} has no A or AAAA record in this zone.`;
 }
 
 function checkSpf(records: readonly DNSRecord[], receivesMail: boolean): EmailCheck {
   const spf = recordsAt(records, "@", "TXT").filter((record) =>
-    /^v=spf1(?:\s|$)/i.test(txtValue(record.data)),
+    /^v=spf1(?: |$)/i.test(txtValue(record.data)),
   );
   const [record] = spf;
   if (record === undefined) {
@@ -141,53 +147,6 @@ function checkSpf(records: readonly DNSRecord[], receivesMail: boolean): EmailCh
   );
 }
 
-function spfFindings(value: string): Finding[] {
-  const terms = value
-    .split(/\s+/)
-    .slice(1)
-    .map((term) => {
-      const [, qualifier = "", name = ""] = /^([+\-~?]?)([a-z0-9_.-]+)/i.exec(term) ?? [];
-      return { qualifier: qualifier || "+", name: name.toLowerCase() };
-    });
-  const all = terms.find((term) => term.name === "all");
-  const hasRedirect = terms.some((term) => term.name === "redirect");
-  const redirectLookups = hasRedirect && all === undefined ? 1 : 0;
-  const lookups = terms.filter((term) => SPF_LOOKUP_TERMS.has(term.name)).length + redirectLookups;
-
-  const findings: Finding[] = [];
-  if (lookups > MAX_SPF_LOOKUPS) {
-    findings.push({
-      status: "fail",
-      message: `The SPF record needs ${String(lookups)} DNS lookups, over the limit of ${String(MAX_SPF_LOOKUPS)}, so receivers treat it as an error.`,
-    });
-  }
-  if (all?.qualifier === "+") {
-    findings.push({
-      status: "fail",
-      message: "The SPF record ends in '+all', which lets anyone send as the domain.",
-    });
-  }
-  if (all?.qualifier === "?") {
-    findings.push({
-      status: "warning",
-      message: "The SPF record ends in '?all', which gives no protection; use '~all' or '-all'.",
-    });
-  }
-  if (all === undefined && !hasRedirect) {
-    findings.push({
-      status: "warning",
-      message: "The SPF record has no 'all' term, so other senders are not rejected; add '~all'.",
-    });
-  }
-  if (terms.some((term) => term.name === "ptr")) {
-    findings.push({
-      status: "warning",
-      message: "The SPF record uses 'ptr', which is deprecated and ignored by some receivers.",
-    });
-  }
-  return findings;
-}
-
 function checkDkim(records: readonly DNSRecord[], receivesMail: boolean): EmailCheck {
   const keys = records.filter(
     (record) => hasType(record, "TXT") && isDkimSelector(normalizeHost(record.host)),
@@ -214,6 +173,16 @@ function checkDkim(records: readonly DNSRecord[], receivesMail: boolean): EmailC
       },
     ]);
   }
+  const allRevoked =
+    keys.length > 0 && keys.every((record) => parseTags(txtValue(record.data)).get("p") === "");
+  if (allRevoked && !receivesMail) {
+    return summarize(
+      "dkim",
+      found,
+      [],
+      "The DKIM keys are revoked (empty 'p='), which fits a domain that sends no email.",
+    );
+  }
   if (keys.length > 0) {
     return summarize("dkim", found, [
       {
@@ -234,10 +203,22 @@ function checkDkim(records: readonly DNSRecord[], receivesMail: boolean): EmailC
 
 function checkDmarc(records: readonly DNSRecord[], receivesMail: boolean): EmailCheck {
   const dmarc = recordsAt(records, "_dmarc", "TXT").filter((record) =>
-    /^v\s*=\s*DMARC1\s*(?:;|$)/i.test(txtValue(record.data)),
+    /^[vV]\s*=\s*DMARC1\s*(?:;|$)/.test(txtValue(record.data)),
   );
   const [record] = dmarc;
   if (record === undefined) {
+    const malformed = recordsAt(records, "_dmarc", "TXT").filter((candidate) =>
+      /\bv\s*=\s*DMARC1\b/i.test(txtValue(candidate.data)),
+    );
+    if (malformed.length > 0) {
+      return summarize("dmarc", malformed, [
+        {
+          status: "fail",
+          message:
+            "Receivers ignore the DMARC record because it does not start with exactly 'v=DMARC1;' (uppercase DMARC1).",
+        },
+      ]);
+    }
     const delegated = [
       ...recordsAt(records, "_dmarc", "CNAME"),
       ...recordsAt(records, "_dmarc", "NS"),
@@ -269,30 +250,101 @@ function checkDmarc(records: readonly DNSRecord[], receivesMail: boolean): Email
   }
 
   const tags = parseTags(txtValue(record.data));
-  const policy = tags.get("p")?.toLowerCase();
-  if (policy === undefined || !DMARC_POLICIES.has(policy)) {
-    return summarize("dmarc", dmarc, [
-      {
-        status: "fail",
-        message: "The DMARC record needs a policy: p=none, p=quarantine or p=reject.",
-      },
-    ]);
-  }
+  return summarize(
+    "dmarc",
+    dmarc,
+    dmarcFindings(tags),
+    `DMARC is enforced with p=${tags.get("p")?.toLowerCase() ?? ""}.`,
+  );
+}
+
+function dmarcFindings(tags: ReadonlyMap<string, string>): Finding[] {
   const findings: Finding[] = [];
-  if (policy === "none") {
+  const reportUris = (tags.get("rua") ?? "")
+    .split(",")
+    .map((uri) => uri.trim())
+    .filter((uri) => uri !== "");
+  const invalidUris = reportUris.filter((uri) => !isReportUri(uri));
+  const policy = tags.get("p")?.toLowerCase();
+  const policyProblems = invalidPolicies(tags);
+
+  if (policyProblems.length > 0) {
+    const problem = `The DMARC record needs a policy of p=none, p=quarantine or p=reject (${policyProblems.join(", ")})`;
+    findings.push(
+      reportUris.length > invalidUris.length
+        ? {
+            status: "warning",
+            message: `${problem}; until then receivers act as if it said p=none.`,
+          }
+        : { status: "fail", message: `${problem}; until then receivers do not apply DMARC.` },
+    );
+  } else if (policy === "none") {
     findings.push({
       status: "warning",
       message:
         "The DMARC policy is p=none, which only monitors; move to p=quarantine or p=reject when reports look right.",
     });
+  } else {
+    findings.push(...weakenedEnforcement(tags));
   }
-  if (!tags.get("rua")) {
+
+  if (invalidUris.length > 0) {
+    findings.push({
+      status: "warning",
+      message: `The 'rua' tag has invalid report addresses (${invalidUris.join(", ")}); write them as mailto:<address>.`,
+    });
+  }
+  if (reportUris.length === 0) {
     findings.push({
       status: "info",
       message: "The DMARC record has no 'rua' address, so no reports are sent.",
     });
   }
-  return summarize("dmarc", dmarc, findings, `DMARC is enforced with p=${policy}.`);
+  return findings;
+}
+
+/** RFC 9989 section 4.10.1 treats an invalid `sp` or `np` like a missing `p`. */
+function invalidPolicies(tags: ReadonlyMap<string, string>): string[] {
+  const problems = tags.has("p") ? [] : ["p is missing"];
+  for (const name of ["p", "sp", "np"]) {
+    const value = tags.get(name);
+    if (value !== undefined && !DMARC_POLICIES.has(value.toLowerCase())) {
+      problems.push(`${name}=${value} is invalid`);
+    }
+  }
+  return problems;
+}
+
+function weakenedEnforcement(tags: ReadonlyMap<string, string>): Finding[] {
+  const findings: Finding[] = [];
+  if (tags.get("t")?.toLowerCase() === "y") {
+    findings.push({
+      status: "warning",
+      message:
+        "The DMARC record is in test mode (t=y), so receivers apply a weaker policy than it states; remove t=y to enforce it.",
+    });
+  }
+  if (tags.get("pct") === "0") {
+    findings.push({
+      status: "warning",
+      message:
+        "The DMARC record has pct=0, which tells some receivers not to apply the policy; remove it to enforce the policy.",
+    });
+  }
+  const unprotected = ["sp", "np"].filter((name) => tags.get(name)?.toLowerCase() === "none");
+  if (unprotected.length > 0) {
+    findings.push({
+      status: "warning",
+      message: `Not all subdomains are protected because of ${unprotected.map((name) => `${name}=none`).join(" and ")}.`,
+    });
+  }
+  return findings;
+}
+
+/** RFC 7489 allowed a size limit such as `!10m` after the address; receivers now skip it. */
+function isReportUri(value: string): boolean {
+  const uri = value.replace(/!\d+[kmgt]?$/i, "");
+  return /^mailto:/i.test(uri) ? /^mailto:[^\s@]+@[^\s@]+$/i.test(uri) : URL.canParse(uri);
 }
 
 function summarize(
@@ -330,8 +382,15 @@ function hasType(record: DNSRecord, type: string): boolean {
   return record.type.toUpperCase() === type;
 }
 
+/** Converts only non-ASCII hosts: `domainToASCII` reads a numeric label as an IPv4 address. */
 function normalizeHost(host: string): string {
-  return host.trim().toLowerCase() || "@";
+  const name = host.trim().toLowerCase() || "@";
+  const isAscii = /^[!-~]+$/.test(name);
+  return isAscii ? name : domainToASCII(name) || name;
+}
+
+function isAddress(record: DNSRecord): boolean {
+  return ADDRESS_TYPES.has(record.type.toUpperCase());
 }
 
 function isNullMx(record: DNSRecord): boolean {
@@ -364,21 +423,24 @@ function isDelegated(host: string, records: readonly DNSRecord[]): boolean {
   );
 }
 
-function isCoveredByWildcard(host: string, records: readonly DNSRecord[]): boolean {
-  const wildcards = new Set([
-    "*",
-    ...selfAndParents(host)
-      .slice(1)
-      .map((name) => `*.${name}`),
-  ]);
-  return (
-    host !== "@" &&
-    records.some(
-      (record) =>
-        wildcards.has(normalizeHost(record.host)) &&
-        (ADDRESS_TYPES.has(record.type.toUpperCase()) || hasType(record, "CNAME")),
-    )
-  );
+/** The records at the host itself or, when it has none, at the nearest wildcard above it. */
+function recordsAnswering(host: string, records: readonly DNSRecord[]): DNSRecord[] {
+  const wildcards =
+    host === "@"
+      ? []
+      : [
+          ...selfAndParents(host)
+            .slice(1)
+            .map((name) => `*.${name}`),
+          "*",
+        ];
+  for (const name of [host, ...wildcards]) {
+    const found = records.filter((record) => normalizeHost(record.host) === name);
+    if (found.length > 0) {
+      return found;
+    }
+  }
+  return [];
 }
 
 function count(amount: number, noun: string): string {

@@ -14,7 +14,7 @@ export function registerDomainTools(server: ToolRegistrar, client: DomeneshopCli
       description:
         "List all domains on the Domeneshop account, optionally filtered by domain name. " +
         "Use this first to find the domain_id the other tools need.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         filter: z
           .string()
           .trim()
@@ -35,7 +35,7 @@ export function registerDomainTools(server: ToolRegistrar, client: DomeneshopCli
     {
       description:
         "Get details for a single domain by its Domeneshop domain ID: expiry, renewal, nameservers and active services.",
-      inputSchema: z.object({ domain_id: domainIdField }),
+      inputSchema: z.strictObject({ domain_id: domainIdField }),
       outputSchema: domainOutput,
       ...readOnly("Get domain"),
     },

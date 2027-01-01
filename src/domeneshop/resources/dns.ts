@@ -1,5 +1,5 @@
 import { assertDefined } from "../assert.js";
-import type { CallOptions, HttpTransport } from "../http.js";
+import { type CallOptions, type HttpTransport, MAY_HAVE_BEEN_APPLIED } from "../http.js";
 
 /**
  * The OpenAPI spec omits ANAME, CAA, DS and NS, but the API accepts them;
@@ -66,10 +66,13 @@ const NUMERIC_FIELDS = [
 /**
  * The live API returns some numeric fields as strings (MX/SRV `priority`,
  * `weight` and `port` arrive as e.g. "10"), although the OpenAPI spec types
- * them as integers. Coerce them so callers get the documented types.
+ * them as integers. Coerce them so callers get the documented types, and drop
+ * null fields so they are neither reported as values nor sent back.
  */
 function normalizeRecord(record: DNSRecord): DNSRecord {
-  const normalized = { ...record };
+  const normalized = Object.fromEntries(
+    Object.entries(record).filter(([, value]) => value !== null),
+  ) as unknown as DNSRecord;
   for (const field of NUMERIC_FIELDS) {
     if (isIntegerString(record[field])) {
       normalized[field] = Number(record[field]);
@@ -134,9 +137,14 @@ export class DnsResource {
       `/domains/${String(domainId)}/dns`,
       { body: toApiRecord(record), signal: call.signal },
     );
-    const { id } = assertDefined(data, "domeneshop: empty response for created DNS record");
+    const { id } = assertDefined(
+      data,
+      `domeneshop: empty response for created DNS record. ${MAY_HAVE_BEEN_APPLIED}`,
+    );
     if (!Number.isInteger(id)) {
-      throw new Error("domeneshop: the response for the created DNS record has no id");
+      throw new Error(
+        `domeneshop: the response for the created DNS record has no id. ${MAY_HAVE_BEEN_APPLIED}`,
+      );
     }
     return id;
   }
