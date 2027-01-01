@@ -15,8 +15,9 @@ npm run test:coverage  # with the 90 % coverage thresholds CI enforces
 npm run test:e2e   # opt-in, against the live API (see Tests)
 npm run spec:check # compare Domeneshop's published OpenAPI spec with the fixture
 npm run build      # tsc -> dist
-npm run banner:build  # regenerate the animated README banners (.github/assets)
+npm run banner:build  # regenerate the README banners (.github/assets)
 npm run banner:check  # fail if they are stale or over the size budget; CI runs it
+npm run demo:build   # re-record the README demo GIF (needs vhs, ffmpeg and a logged-in Claude Code)
 ```
 
 CI runs typecheck, lint, `format:check`, `test:coverage` and build on Node 22/24/26. A Husky
@@ -46,6 +47,16 @@ functions take a `ToolRegistrar`, not the `McpServer` itself.
 
 Imports use subpath aliases in tests only (`#domeneshop/*`, `#mcp/*`, `#testing/*`);
 `src/` uses relative paths with explicit `.js` extensions.
+
+## Documentation
+
+The README is for newcomers: short, plain language, absolute URLs (npm shows it
+too, without `docs/`). Details live in `docs/`: `clients.md` (setup per app),
+`recipes.md`, `how-it-works.md` (safety, privacy, DNS words), `reference.md` (tools,
+settings, record types) and `troubleshooting.md`. `test/distribution.test.ts` checks
+that `reference.md` lists every tool and environment variable, that the install
+links in the README are valid, and that links between the documents resolve. Never
+say that the server asks before a change: that is up to the client.
 
 ## Conventions
 

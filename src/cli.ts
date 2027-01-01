@@ -5,7 +5,10 @@ import { createServer } from "./mcp/index.js";
 import { VERSION } from "./version.js";
 
 export const USAGE = `domeneshop-mcp ${VERSION}
-MCP server for the Domeneshop API, speaking the MCP stdio transport.
+Lets an AI app manage your Domeneshop domains, DNS records, forwards and invoices.
+
+Your AI app normally starts this program for you. To set that up, see
+https://github.com/martinzachariassen/domeneshop-mcp/blob/main/docs/clients.md
 
 Usage: domeneshop-mcp [--help | --version]
 

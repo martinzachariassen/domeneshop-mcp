@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -20,6 +20,14 @@ const manifest = readJson("mcpb/manifest.json") as {
   tools: { name: string }[];
 };
 
+const readText = (file: string): string => readFileSync(path.join(repoRoot, file), "utf8");
+
+/** The text from a `## ` heading up to the next one. */
+function docSection(file: string, heading: string): string {
+  const [, section] = readText(file).split(`\n${heading}\n`);
+  return section?.split("\n## ")[0] ?? "";
+}
+
 describe("MCP Registry and Claude Desktop bundle metadata", () => {
   it("uses the package.json version everywhere", () => {
     expect(server.version).toBe(pkg.version);
@@ -40,9 +48,8 @@ describe("MCP Registry and Claude Desktop bundle metadata", () => {
     expect(documented.sort()).toEqual(read.sort());
   });
 
-  it("documents every environment variable the CLI reads in the README", () => {
-    const readme = readFileSync(path.join(repoRoot, "README.md"), "utf8");
-    const section = readme.slice(readme.indexOf("## Configuration"), readme.indexOf("## Tools"));
+  it("documents every environment variable the CLI reads in docs/reference.md", () => {
+    const section = docSection("docs/reference.md", "## Settings");
     const documented = [...section.matchAll(/^\| `(DOMENESHOP_\w+)` \|/gm)].map((m) => m[1]);
     const read = [...ENV_HELP.matchAll(/^\s+(DOMENESHOP_\w+)/gm)].map((match) => match[1]);
     expect(documented.length).toBeGreaterThan(0);
@@ -57,6 +64,82 @@ describe("MCP Registry and Claude Desktop bundle metadata", () => {
         expect(manifest.tools.map((tool) => tool.name).sort()).toEqual([...tools.keys()].sort());
       },
     );
+  });
+});
+
+describe("docs/reference.md", () => {
+  it("lists every tool with the access its annotations declare", async () => {
+    const rows = [
+      ...docSection("docs/reference.md", "## Tools").matchAll(
+        /^\| [^|]*\| `(\w+)` \| ([\w-]+) \|/gm,
+      ),
+    ];
+    const documented = Object.fromEntries(rows.map(([, name, access]) => [name, access]));
+    await withHarness(
+      (_req, res) => res.end(),
+      async (harness) => {
+        const tools = [...(await listToolsByName(harness.client)).values()];
+        expect(Object.keys(documented).sort()).toEqual(tools.map(({ name }) => name).sort());
+        for (const { name, annotations } of tools) {
+          const expected = annotations?.readOnlyHint
+            ? ["Read-only"]
+            : annotations?.destructiveHint
+              ? ["Overwrites", "Deletes"]
+              : ["Adds"];
+          expect(expected, name).toContain(documented[name]);
+        }
+        const readOnlyCount = tools.filter((tool) => tool.annotations?.readOnlyHint).length;
+        expect(readText("docs/reference.md")).toContain(
+          `There are ${tools.length} tools: ${readOnlyCount} that only read, and ${tools.length - readOnlyCount} that`,
+        );
+      },
+    );
+  });
+});
+
+describe("links between the documents", () => {
+  const REPO_URL =
+    /^https:\/\/(?:github\.com\/martinzachariassen\/domeneshop-mcp\/blob|raw\.githubusercontent\.com\/martinzachariassen\/domeneshop-mcp)\/main\//;
+  const files = [
+    "README.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    ".changeset/README.md",
+    ".github/pull_request_template.md",
+    ...readdirSync(path.join(repoRoot, "docs")).map((name) => `docs/${name}`),
+  ];
+
+  /** GitHub's heading anchors, for the plain headings used here. */
+  const anchors = (file: string): string[] =>
+    [...readText(file).matchAll(/^#+ (.+)$/gm)].map(([, heading = ""]) =>
+      heading
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N} _-]/gu, "")
+        .replaceAll(" ", "-"),
+    );
+
+  const linksIn = (file: string): string[] =>
+    [...readText(file).matchAll(/\]\(([^)\s]+)\)|(?:href|src|srcset)="([^"]+)"/g)].map(
+      (match) => match[1] ?? match[2] ?? "",
+    );
+
+  it.each(files)("resolve in %s", (file) => {
+    for (const link of linksIn(file)) {
+      const inRepo = REPO_URL.test(link);
+      if (/^https?:/.test(link) && !inRepo) {
+        continue;
+      }
+      const [target = "", anchor] = link.replace(REPO_URL, "").split("#");
+      const resolved = target === "" ? file : path.join(inRepo ? "." : path.dirname(file), target);
+      expect(existsSync(path.join(repoRoot, resolved)), `${link} in ${file}`).toBe(true);
+      if (anchor !== undefined) {
+        expect(anchors(resolved), `${link} in ${file}`).toContain(anchor);
+      }
+    }
+  });
+
+  it("are absolute in the README, which npm shows without the other files", () => {
+    expect(linksIn("README.md").filter((link) => !link.startsWith("https://"))).toEqual([]);
   });
 });
 

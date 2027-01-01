@@ -54,7 +54,7 @@ This server holds your Domeneshop API token and secret (read from
 Domeneshop API on your behalf over HTTPS. It does not store, log, or transmit
 those credentials anywhere else, including in `DOMENESHOP_DEBUG` output.
 To limit what an assistant can do with them, see the
-[Safety](README.md#safety) section of the README.
+[Safety](docs/how-it-works.md#safety) section of the documentation.
 
 Vulnerabilities in the upstream
 [Domeneshop API](https://api.domeneshop.no/docs/) itself are out of scope —
