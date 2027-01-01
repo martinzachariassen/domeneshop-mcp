@@ -27,6 +27,18 @@ formula="${FORMULA_PATH:-Formula/${name}.rb}"
 url="https://registry.npmjs.org/${name}/-/${name}-${version}.tgz"
 branch="bump-${name}-${version}"
 
+enable_auto_merge() {
+  if [ "${AUTO_MERGE:-true}" != "true" ]; then
+    return
+  fi
+  if [ "$(gh pr view "$1" --repo "$tap" --json autoMergeRequest --jq '.autoMergeRequest != null')" = "true" ]; then
+    echo "Auto-merge is already enabled."
+    return
+  fi
+  gh pr merge --repo "$tap" --auto --squash "$1"
+  echo "Auto-merge enabled: it merges once the tap's checks pass."
+}
+
 current="$(gh api "repos/${tap}/contents/${formula}" --jq .content | base64 --decode)"
 if grep -qF "url \"${url}\"" <<<"$current"; then
   echo "${formula} already points at ${version}, nothing to do."
@@ -36,6 +48,7 @@ fi
 open_pr="$(gh pr list --repo "$tap" --head "$branch" --state open --json url --jq '.[0].url // ""')"
 if [ -n "$open_pr" ]; then
   echo "Bump PR for ${version} is already open: ${open_pr}"
+  enable_auto_merge "$open_pr"
   exit 0
 fi
 
@@ -72,7 +85,4 @@ pr_url="$(gh pr create --repo "$tap" --base main --head "$branch" \
 Opened automatically by the ${name} release workflow.")"
 echo "Opened ${pr_url}"
 
-if [ "${AUTO_MERGE:-true}" = "true" ]; then
-  gh pr merge --repo "$tap" --auto --squash "$pr_url"
-  echo "Auto-merge enabled: it merges once the tap's checks pass."
-fi
+enable_auto_merge "$pr_url"
