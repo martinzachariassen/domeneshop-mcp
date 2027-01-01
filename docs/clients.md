@@ -17,7 +17,8 @@ securely. All other setups, including the Cursor button and the `claude` and
 ## Claude Desktop
 
 1. Open the [latest release](https://github.com/martinzachariassen/domeneshop-mcp/releases/latest) and download the file ending in `.mcpb`.
-   You don't need the other files.
+   It is an installer for Claude Desktop (an *MCP bundle*) with everything included, so
+   you don't need the other files.
 2. Double-click it. If nothing happens, go to **Settings → Desktop app →
    Manage** (next to *Extensions*) and drag the file onto the page. Menu names can
    differ between versions.

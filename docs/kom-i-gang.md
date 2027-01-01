@@ -17,35 +17,38 @@ samme sted når som helst, og da stopper tilgangen.
 ## 2. Installer i Claude Desktop
 
 1. Åpne [siste versjon](https://github.com/martinzachariassen/domeneshop-mcp/releases/latest),
-   og last ned filen som slutter på `.mcpb`. Du trenger ikke de andre filene.
+   og last ned filen som slutter på `.mcpb`. Det er en installasjonspakke for Claude
+   Desktop med alt du trenger. De andre filene kan du se bort fra.
 2. Dobbeltklikk på filen. Skjer det ingenting, gå til **Settings → Desktop app →
    Manage** (ved siden av *Extensions*), og dra filen inn på siden.
-3. Lim inn token og secret. Slå på **Read-only mode** hvis du bare vil se, ikke
-   endre noe.
+3. Lim inn token og secret. Slå på **Read-only mode** (lesemodus) hvis du bare
+   vil se, ikke endre noe.
 4. Installer, start en ny chat og spør: *«Vis domenene mine hos Domeneshop»*.
 
 Bruker du Claude gjennom jobben, kan arbeidsgiveren ha slått av slike utvidelser.
 
+For å oppdatere senere laster du ned og åpner den nyeste `.mcpb`-filen.
+
 ## 3. Prøv deg fram
 
 - «Hvilke av domenene mine må fornyes i år?»
-- «Vis alle DNS-oppføringene for example.no»
+- «Vis alle DNS-pekerne for example.no»
 - «Er e-post satt opp riktig for example.no?»
 - «Pek blog.example.no til GitHub-siden min, ditt-navn.github.io»
 - «Hvilke navn peker til den gamle serveren, 192.0.2.1?»
 
-*DNS-oppføringer* er innstillingene som forteller resten av internett hvor
-nettsiden og e-posten din ligger.
+*DNS-pekere* er innstillingene som forteller resten av internett hvor nettsiden og
+e-posten din ligger. I AI-appen kan de også hete *DNS records*.
 
 ## Er det trygt?
 
-- **Endringene gjelder med en gang.** En feil kan ta ned en nettside eller stoppe
-  e-post. De fleste apper viser deg endringen og spør først. La det være slått på,
-  og les før du godkjenner.
-- **Gjør en kopi før store endringer.** Be assistenten vise alle DNS-oppføringene,
-  og ta vare på svaret.
+- **Endringene gjelder med en gang.** En feil kan ta ned nettsiden eller stoppe
+  e-posten. De fleste apper viser deg endringen og spør først. La den innstillingen
+  stå på, og les før du godkjenner.
+- **Gjør en kopi før store endringer.** Be assistenten vise alle DNS-pekerne, og ta
+  vare på svaret.
 - **Ble noe feil?** Skriv «sett det tilbake slik det var» i samme chat.
-  Assistenten får de gamle verdiene når den endrer eller sletter noe.
+  Assistenten får de gamle verdiene når den endrer eller sletter en DNS-peker.
 - **Nøkkelen din sendes bare til Domeneshop.** Det assistenten slår opp, som
   domener og fakturaer, deles med AI-appen, akkurat som resten av chatten.
 
