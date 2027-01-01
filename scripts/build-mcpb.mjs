@@ -2,7 +2,7 @@
 /**
  * Builds domeneshop-mcp-<version>.mcpb, a one-click install bundle for Claude
  * Desktop. Run `npm run build` first. The bundle contains the compiled server,
- * its production dependencies and mcpb/manifest.json.
+ * its production dependencies, mcpb/manifest.json and the icon.
  */
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -24,7 +24,9 @@ export function stageBundle(root, staging) {
   for (const file of BUNDLE_FILES) {
     cpSync(path.join(root, file), path.join(staging, file), { recursive: true });
   }
-  cpSync(path.join(root, "mcpb", "manifest.json"), path.join(staging, "manifest.json"));
+  for (const file of ["manifest.json", "icon.png"]) {
+    cpSync(path.join(root, "mcpb", file), path.join(staging, file));
+  }
 }
 
 if (import.meta.main) {

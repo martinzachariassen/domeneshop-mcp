@@ -18,11 +18,12 @@ async function fakePackageRoot(root: string, { built = true } = {}): Promise<voi
     await writeText(root, "dist/cli.js");
   }
   await writeText(root, "mcpb/manifest.json", '{"name":"domeneshop-mcp"}');
+  await writeText(root, "mcpb/icon.png");
   await writeText(root, "src/index.ts");
 }
 
 describe("stageBundle", () => {
-  it("copies only the bundle files and the manifest into a fresh staging directory", async () => {
+  it("copies only the bundle files, the manifest and the icon into a fresh staging directory", async () => {
     await withTempDir(async (root) => {
       await fakePackageRoot(root);
       const staging = path.join(root, "mcpb", "build");
@@ -30,7 +31,9 @@ describe("stageBundle", () => {
 
       stageBundle(root, staging);
 
-      expect((await readdir(staging)).sort()).toEqual([...BUNDLE_FILES, "manifest.json"].sort());
+      expect((await readdir(staging)).sort()).toEqual(
+        [...BUNDLE_FILES, "icon.png", "manifest.json"].sort(),
+      );
       expect((await readdir(path.join(staging, "dist"))).sort()).toEqual(["cli.js", "index.js"]);
       expect(await readFile(path.join(staging, "manifest.json"), "utf8")).toBe(
         '{"name":"domeneshop-mcp"}',
