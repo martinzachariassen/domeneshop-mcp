@@ -103,10 +103,12 @@ it to list all DNS records and keep the list. Read more about
 
 ## How it works
 
-```text
-You  →  your AI app  →  domeneshop-mcp  →  Domeneshop
-        (Claude, ...)   (on your computer)
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/martinzachariassen/domeneshop-mcp/main/.github/assets/diagram-overview-dark.svg">
+    <img src="https://raw.githubusercontent.com/martinzachariassen/domeneshop-mcp/main/.github/assets/diagram-overview-light.svg" alt="You ask your AI app in plain words. The app passes the request to domeneshop-mcp, which runs on your computer, checks it and sends it to Domeneshop. The answer comes back the same way." width="560">
+  </picture>
+</p>
 
 This is an *MCP server*: a small program that gives an AI app new abilities,
 using an open standard called [MCP](https://modelcontextprotocol.io). Your app

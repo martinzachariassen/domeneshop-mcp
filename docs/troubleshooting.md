@@ -13,9 +13,26 @@ Find what you see, and try the fix.
 | "already exists ... nothing was created" | Nothing was added, because the domain has that exact record. To change its TTL, ask for that instead. |
 | "already has a TXT record with another value" | Nothing was changed. Say whether to replace the old value or keep both. Keep both if the old one is something else, such as SPF. |
 | "may still have been applied" | The connection failed before Domeneshop confirmed. Ask the assistant to list the records or forwards before trying again. |
-| A DNS change doesn't show | Others may remember the old value for up to an hour, or as long as the record's TTL. Ask the assistant to show the record, to confirm that it is saved. If it is and nothing changes, check that the domain uses Domeneshop's nameservers. |
+| A DNS change doesn't show | Usually it only needs time, often up to an hour. See [below](#when-a-dns-change-doesnt-show). |
 | Requests time out | Each attempt gets 30 seconds, and some are retried. Raise the limit with [`DOMENESHOP_TIMEOUT_MS`](reference.md#settings). |
 | The assistant says it can't change anything | Read-only mode may be on. See [settings](reference.md#settings). |
+
+## When a DNS change doesn't show
+
+Ask the assistant *"Show that record, and which nameservers the domain uses"*. Then:
+
+```mermaid
+flowchart TD
+  accTitle: Finding out why a DNS change does not show
+  accDescr: If the record is not saved with the new value, ask for the change again. If it is, but the domain does not use Domeneshop's nameservers, change the record where its DNS is managed. Otherwise wait until the record's old TTL has passed, usually an hour. If it still doesn't show, open an issue.
+  saved{Is the new<br/>value saved?}
+  saved -- no --> again[Ask for the change again]
+  saved -- yes --> ns{Does the domain use<br/>Domeneshop's nameservers?}
+  ns -- no --> other[Change it where the<br/>domain's DNS is managed]
+  ns -- yes --> ttl{Has the old<br/>TTL passed?}
+  ttl -- no --> wait[Wait, usually<br/>up to an hour]
+  ttl -- yes --> issue[Open an issue]
+```
 
 ## See what the server does
 
