@@ -45,7 +45,10 @@ if grep -qF "url \"${url}\"" <<<"$current"; then
   exit 0
 fi
 
-open_pr="$(gh pr list --repo "$tap" --head "$branch" --state open --json url --jq '.[0].url // ""')"
+# --head matches the branch name only, so a fork can have a PR with the same one.
+# Auto-merging that would let anyone publish a formula.
+open_pr="$(gh pr list --repo "$tap" --head "$branch" --state open --json url,isCrossRepository \
+  --jq 'map(select(.isCrossRepository == false))[0].url // ""')"
 if [ -n "$open_pr" ]; then
   echo "Bump PR for ${version} is already open: ${open_pr}"
   enable_auto_merge "$open_pr"

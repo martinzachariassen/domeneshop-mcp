@@ -17,21 +17,28 @@ const formula = (version: string): string =>
 interface Tap {
   formulaVersion?: string;
   openPr?: string;
+  openPrIsFromFork?: boolean;
   autoMergeEnabled?: boolean;
 }
 
 /** Runs the script with stand-ins for `gh` and `curl`, and returns the `gh` calls it made. */
-async function bump({ formulaVersion = "1.0.0", openPr = "", autoMergeEnabled = false }: Tap) {
+async function bump({
+  formulaVersion = "1.0.0",
+  openPr = "",
+  openPrIsFromFork = false,
+  autoMergeEnabled = false,
+}: Tap) {
   return withTempDir(async (dir) => {
     const log = path.join(dir, "calls");
     await writeFile(log, "");
     const content = Buffer.from(formula(formulaVersion)).toString("base64");
+    const prs = openPr ? [{ url: openPr, isCrossRepository: openPrIsFromFork }] : [];
     const commands = {
       gh: `#!/usr/bin/env bash
 echo "$*" >> "${log}"
 case "$*" in
   *"--jq .content") echo "${content}" ;;
-  "pr list"*) echo "${openPr}" ;;
+  "pr list"*) echo '${JSON.stringify(prs)}' | jq -r "\${@: -1}" ;;
   "pr view"*) echo "${String(autoMergeEnabled)}" ;;
   "pr create"*) echo "${PR_URL}" ;;
   *) echo sha ;;
@@ -79,6 +86,14 @@ describe.skipIf(process.platform === "win32")("bump-homebrew-formula.sh", () => 
     const calls = await bump({ openPr: PR_URL, autoMergeEnabled: true });
 
     expect(calls).not.toContain(MERGE);
+  });
+
+  it("ignores a pull request from a fork that uses the same branch name", async () => {
+    const forkPr = "https://github.com/example/tap/pull/6";
+    const calls = await bump({ openPr: forkPr, openPrIsFromFork: true });
+
+    expect(calls.some((call) => call.startsWith("pr create"))).toBe(true);
+    expect(calls.filter((call) => call.startsWith("pr merge"))).toEqual([MERGE]);
   });
 
   it("does nothing when the formula is already on the version", async () => {
