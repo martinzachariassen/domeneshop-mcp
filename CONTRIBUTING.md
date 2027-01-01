@@ -74,6 +74,21 @@ DOMENESHOP_E2E_TOKEN=... DOMENESHOP_E2E_SECRET=... DOMENESHOP_E2E_DOMAIN_ID=123 
 
 Without those variables the suite is skipped.
 
+## Re-recording the README demo
+
+`.github/assets/demo.gif` is a recording of a real Claude Code session against
+`scripts/demo-server.mjs`, an in-memory stand-in for the Domeneshop API, so it
+needs no Domeneshop account. With [VHS](https://github.com/charmbracelet/vhs),
+ffmpeg and a logged-in Claude Code installed:
+
+```sh
+npm run demo:build
+```
+
+The first time, run `claude` in `/tmp/domeneshop-demo` and accept the trust
+prompt. The assistant words its answers differently each time, so look through
+the GIF before committing it, and check that it shows nothing personal.
+
 ## Changelog entries
 
 This project uses [Changesets](https://github.com/changesets/changesets) to

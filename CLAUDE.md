@@ -17,6 +17,7 @@ npm run spec:check # compare Domeneshop's published OpenAPI spec with the fixtur
 npm run build      # tsc -> dist
 npm run banner:build  # regenerate the animated README banners (.github/assets)
 npm run banner:check  # fail if they are stale or over the size budget; CI runs it
+npm run demo:build   # re-record the README demo GIF (needs vhs, ffmpeg and a logged-in Claude Code)
 ```
 
 CI runs typecheck, lint, `format:check`, `test:coverage` and build on Node 22/24/26. A Husky

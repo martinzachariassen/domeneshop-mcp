@@ -26,6 +26,10 @@ language. Works with Claude, Cursor, VS Code, Codex and any other
 The assistant picks the right tool, shows you what it is about to change and
 asks before it does.
 
+<p align="center">
+  <img src=".github/assets/demo.gif" alt="A Claude Code session. Asked whether email is set up correctly for example.no, Claude finds that only DMARC is missing. Asked to fix it, Claude shows the DNS record it wants to create, waits for approval and adds it." width="800">
+</p>
+
 ## Getting started
 
 **1. Get an API token and secret** from
