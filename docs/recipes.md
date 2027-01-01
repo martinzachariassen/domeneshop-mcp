@@ -69,9 +69,16 @@ program, since an assistant only acts when you ask.
 
 > Lower the TTL to 5 minutes on the A record for www.example.no
 
-Do this at least as long in advance as the old TTL, usually an hour. When you
-then change the address, visitors follow within minutes. Raise the TTL again
-afterwards.
+The TTL says how long others may remember the old address, so lower it well before
+you move:
+
+```mermaid
+flowchart TD
+  accTitle: Lowering the TTL before a move
+  accDescr: First lower the TTL to 5 minutes. Wait at least as long as the old TTL, usually an hour. Then change the address, and visitors follow within minutes. Finally raise the TTL again.
+  lower[Lower the TTL<br/>to 5 minutes] -- "wait as long as the old TTL,<br/>usually an hour" --> change[Change the address]
+  change -- "visitors follow<br/>within minutes" --> raise[Raise the TTL again]
+```
 
 ## Move to a new server
 

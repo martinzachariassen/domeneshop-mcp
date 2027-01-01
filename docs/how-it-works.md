@@ -5,24 +5,52 @@ what happens when you ask for something.
 
 ## The short version
 
-```text
-You  →  your AI app  →  domeneshop-mcp  →  api.domeneshop.no
-        (Claude, ...)   (on your computer)
+```mermaid
+sequenceDiagram
+  accTitle: From question to answer
+  accDescr: When the app starts, it asks domeneshop-mcp which tools it has. You ask for a change, the assistant picks a tool, and the app asks for your approval if it is set up to. domeneshop-mcp checks the values and sends the change to Domeneshop. The result comes back, and the assistant explains it to you.
+  actor You
+  participant App as Your AI app
+  participant Server as domeneshop-mcp
+  participant API as Domeneshop
+  App->>Server: Which tools do you have?
+  Server-->>App: create_dns_record, ...
+  You->>App: Point blog.example.no to<br/>your-name.github.io
+  App->>App: Picks a tool
+  opt If your app is set up to ask
+    App->>You: OK to add this record?
+    You->>App: Yes
+  end
+  App->>Server: create_dns_record
+  Server->>Server: Checks the values
+  Server->>API: Adds the record
+  API-->>Server: Done
+  Server-->>App: The stored record
+  App-->>You: Explains the result
 ```
 
-1. You ask: *"Point blog.example.no to your-name.github.io"*.
-2. The assistant sees which *tools* the server offers, such as
-   `list_domains` and `create_dns_record`, and picks the ones it needs.
-3. Your app asks for your approval, if it is set up to.
-4. domeneshop-mcp checks the values, and sends the request to Domeneshop.
-5. The assistant gets the result back and explains it to you.
-
-**MCP** (Model Context Protocol) is the open standard for steps 2 to 5. An *MCP
-server* offers tools, and any app that speaks MCP can use them. Despite the name,
+**MCP** (Model Context Protocol) is the open standard for the middle part. An
+*MCP server* offers *tools*, and any app that speaks MCP can use them. Despite the name,
 this server is not on the internet: your app starts it on your computer and talks
 to it directly.
 
 ## Safety
+
+```mermaid
+flowchart TD
+  accTitle: Which safeguard sits where
+  accDescr: domeneshop-mcp offers only the tools your settings allow. The assistant in your AI app picks one. If the app is set up to ask, you approve or refuse. domeneshop-mcp then checks the values, and only valid ones are sent to Domeneshop, where the change is live at once.
+  tools["<b>domeneshop-mcp</b><br/>offers only the tools<br/>your settings allow"]
+  ask["<b>Your AI app</b><br/>picks a tool, and asks<br/>you if it is set up to"]
+  check["<b>domeneshop-mcp</b><br/>checks the values"]
+  live["<b>Domeneshop</b><br/>makes the change,<br/>live at once"]
+  stop([Nothing is changed])
+  tools --> ask
+  ask -- "you approve, or<br/>it doesn't ask" --> check
+  ask -- "you say no" --> stop
+  check -- valid --> live
+  check -- not valid --> stop
+```
 
 **Approval happens in your app, not here.** The server tells the app which tools
 only read, which ones add, and which ones overwrite or delete. It also tells the
@@ -70,6 +98,23 @@ assistant, so you can:
 
 ## Privacy
 
+```mermaid
+flowchart TD
+  accTitle: Where your information goes
+  accDescr: The token and secret go from your app's settings to domeneshop-mcp on your computer, and from there only to Domeneshop. What the assistant looks up goes from Domeneshop through domeneshop-mcp to your AI app, and normally on to the company behind the AI model.
+  subgraph computer [On your computer]
+    app[Your AI app<br/>and its settings]
+    server[domeneshop-mcp]
+  end
+  api[Domeneshop]
+  ai[The company behind<br/>the AI model]
+  app -- token and secret --> server
+  server -- token and secret --> api
+  api -. domains, records, invoices .-> server
+  server -. domains, records, invoices .-> app
+  app -. the whole chat .-> ai
+```
+
 | What | Where it goes |
 | --- | --- |
 | Token and secret | From your app's settings to the server on your computer, and then only to `api.domeneshop.no`. Never logged. |
@@ -86,6 +131,26 @@ How the token and secret are stored depends on the app. See
 the [Domeneshop control panel](https://www.domeneshop.no/admin?view=api).
 
 ## DNS words
+
+**How a name leads to a website or a mailbox.** Domeneshop's nameservers answer with
+the records you have stored, and the records say where to go:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../.github/assets/diagram-dns-lookup-dark.svg">
+    <img src="../.github/assets/diagram-dns-lookup-light.svg" alt="Two paths through Domeneshop's nameservers. A visitor to blog.example.no: the A, AAAA or CNAME record says where the website is, and your website opens. An email to you@example.no: the MX record says who receives the email, and your mailbox gets it." width="560">
+  </picture>
+</p>
+
+**How SPF, DKIM and DMARC work together.** They let whoever receives an email check
+that it really comes from your domain:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../.github/assets/diagram-email-checks-dark.svg">
+    <img src="../.github/assets/diagram-email-checks-light.svg" alt="An email arrives that says it is from you@example.no. SPF: was it sent by a server on your list? DKIM: was it signed with your key? DMARC: did at least one of them pass, for your own domain? If yes, it counts as yours. If no, your policy decides: allow, spam or reject." width="560">
+  </picture>
+</p>
 
 | Word | What it means |
 | --- | --- |
@@ -105,8 +170,18 @@ the [Domeneshop control panel](https://www.domeneshop.no/admin?view=api).
 
 ## For the curious
 
-The code has two layers: a plain client for the Domeneshop API
-([`src/domeneshop`](../src/domeneshop)), and the MCP tools on top
-([`src/mcp`](../src/mcp)). The client is tested against Domeneshop's published
+The code has two layers, [`src/mcp`](../src/mcp) on top of
+[`src/domeneshop`](../src/domeneshop):
+
+```mermaid
+flowchart TD
+  accTitle: The two layers of the code
+  accDescr: Your AI app talks MCP with src/mcp, which holds the tools, checks the input and shapes the results. It calls src/domeneshop, a plain API client that handles login, retries and errors, and talks HTTPS with the Domeneshop API.
+  app[Your AI app] <-- MCP --> mcp[src/mcp<br/>tools, input checks, results]
+  mcp <--> client[src/domeneshop<br/>login, retries, errors]
+  client <-- HTTPS --> api[Domeneshop API]
+```
+
+The client is tested against Domeneshop's published
 API specification. Behaviour the specification leaves out is written down in the
 [API notes](api-notes.md).
