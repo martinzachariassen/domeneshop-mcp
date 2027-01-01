@@ -1,7 +1,9 @@
 import { z } from "zod";
-import type { DNSRecord, DomeneshopClient } from "../../domeneshop/index.js";
+import type { DNSRecord, Domain, DomeneshopClient } from "../../domeneshop/index.js";
 import { RECORD_TYPES } from "../../domeneshop/index.js";
 import { additive, destructive, readOnly } from "../annotations.js";
+import { mapConcurrently } from "../concurrency.js";
+import { isDnsManagedHere } from "../emailDns.js";
 import {
   domainIdField,
   hostField,
@@ -10,7 +12,12 @@ import {
   ttlField,
   uintField,
 } from "../fields.js";
-import { deletedRecordOutput, dnsRecordOutput, replacedRecordOutput } from "../outputs.js";
+import {
+  deletedRecordOutput,
+  dnsRecordOutput,
+  foundRecordsOutput,
+  replacedRecordOutput,
+} from "../outputs.js";
 import {
   isSameRecord,
   mergeRecord,
@@ -22,6 +29,8 @@ import type { ToolRegistrar } from "../registry.js";
 import { jsonResult, listResult } from "../result.js";
 import { toolHandler } from "../tool.js";
 import { inTurn } from "../writeQueue.js";
+
+const MAX_DOMAINS_READ_AT_ONCE = 4;
 
 const recordFieldsShape = {
   host: hostField("the host/subdomain the record applies to, e.g. 'www' or '@' for the root"),
@@ -109,6 +118,35 @@ async function findRecords(
   );
 }
 
+interface RecordFilter {
+  data: string;
+  host: string;
+  type: string | undefined;
+}
+
+type DomainSearch = { domain: Domain; records: DNSRecord[] } | { domain: Domain; error: unknown };
+
+/** Compares the host here, since the API documents no rules for how its own filter treats case. */
+async function searchDomain(
+  client: DomeneshopClient,
+  domain: Domain,
+  filter: RecordFilter,
+  signal: AbortSignal,
+): Promise<DomainSearch> {
+  try {
+    const records = await client.dns.list(domain.id, { type: filter.type }, { signal });
+    const matching = records.filter(
+      (record) =>
+        record.data.toLowerCase().includes(filter.data.toLowerCase()) &&
+        (filter.host === "" || record.host.toLowerCase() === filter.host.toLowerCase()),
+    );
+    return { domain, records: matching };
+  } catch (error) {
+    signal.throwIfAborted();
+    return { domain, error };
+  }
+}
+
 export function registerDNSTools(server: ToolRegistrar, client: DomeneshopClient): void {
   server.registerTool(
     "list_dns_records",
@@ -129,6 +167,67 @@ export function registerDNSTools(server: ToolRegistrar, client: DomeneshopClient
     toolHandler(async ({ domain_id, host, type }, { signal }) => {
       const records = await client.dns.list(domain_id, { host, type }, { signal });
       return listResult("records", records);
+    }),
+  );
+
+  server.registerTool(
+    "find_dns_records",
+    {
+      description:
+        "Find DNS records across all domains on the account, e.g. every name that points to an IP address or uses a mail provider. " +
+        "Give at least one of data, host and type; a record must match all that are given. " +
+        "Reads every domain, so use list_dns_records when the domain is known. " +
+        "Domains that could not be read are listed in 'failed': the result is incomplete if there are any. " +
+        "Records with dns_managed_here false are stored but not in use, since the domain's DNS is managed elsewhere.",
+      inputSchema: z.strictObject({
+        data: z
+          .string()
+          .trim()
+          .optional()
+          .describe(
+            "text the record's value must contain, ignoring case, e.g. an IP address or hostname; 192.0.2.1 also matches 192.0.2.10",
+          ),
+        host: z
+          .string()
+          .trim()
+          .optional()
+          .describe("the exact host/subdomain, ignoring case, e.g. 'www' or '@' for the root"),
+        type: optionalFilter(RECORD_TYPES).describe("only find records of this type"),
+      }),
+      outputSchema: foundRecordsOutput,
+      ...readOnly("Find DNS records"),
+    },
+    toolHandler(async ({ data = "", host = "", type }, { signal }) => {
+      if (!data && !host && !type) {
+        throw new Error("find_dns_records needs at least one filter: data, host or type");
+      }
+      const domains = await client.domains.list(undefined, { signal });
+      const searches = await mapConcurrently(domains, MAX_DOMAINS_READ_AT_ONCE, (domain) =>
+        searchDomain(client, domain, { data, host, type: type || undefined }, signal),
+      );
+      const failures = searches.filter((search) => "error" in search);
+      const [firstFailure] = failures;
+      if (firstFailure && failures.length === domains.length) {
+        throw firstFailure.error;
+      }
+      return jsonResult({
+        domains_searched: domains.length - failures.length,
+        records: searches.flatMap((search) =>
+          "records" in search
+            ? search.records.map((record) => ({
+                domain_id: search.domain.id,
+                domain: search.domain.domain,
+                dns_managed_here: isDnsManagedHere(search.domain),
+                ...record,
+              }))
+            : [],
+        ),
+        failed: failures.map(({ domain, error }) => ({
+          domain_id: domain.id,
+          domain: domain.domain,
+          error: error instanceof Error ? error.message : String(error),
+        })),
+      });
     }),
   );
 
