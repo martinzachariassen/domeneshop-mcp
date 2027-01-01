@@ -14,7 +14,7 @@ export function registerInvoiceTools(server: ToolRegistrar, client: DomeneshopCl
     {
       description:
         "List invoices from the past three years on the Domeneshop account, optionally filtered by status.",
-      inputSchema: z.object({
+      inputSchema: z.strictObject({
         status: optionalFilter(INVOICE_STATUSES).describe(
           "only return invoices with this status; 'settled' applies only to credit notes",
         ),
@@ -32,7 +32,7 @@ export function registerInvoiceTools(server: ToolRegistrar, client: DomeneshopCl
     "get_invoice",
     {
       description: "Get details for a single invoice, including a link to the PDF.",
-      inputSchema: z.object({ invoice_id: invoiceIdField }),
+      inputSchema: z.strictObject({ invoice_id: invoiceIdField }),
       outputSchema: invoiceOutput,
       ...readOnly("Get invoice"),
     },

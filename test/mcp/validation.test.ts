@@ -28,7 +28,6 @@ const VALID: Record<string, Args> = {
 const DOMAIN_TOOLS = Object.keys(VALID).filter((tool) => "domain_id" in (VALID[tool] ?? {}));
 const RECORD_ID_TOOLS = Object.keys(VALID).filter((tool) => "record_id" in (VALID[tool] ?? {}));
 const DNS_WRITE_TOOLS = ["create_dns_record", "update_dns_record", "upsert_dns_record"];
-const WRITE_TOOLS = Object.keys(VALID).filter((tool) => !/^(list|get|check)_/.test(tool));
 const FORWARD_HOST_TOOLS = ["get_forward", "create_forward", "update_forward", "delete_forward"];
 const BAD_IDS: [string, unknown][] = [
   ["zero", 0],
@@ -102,7 +101,7 @@ const REJECTED: Case[] = [
     { domain_id: 42, record_id: 7 },
     "at least one field to change",
   ],
-  ...WRITE_TOOLS.map(
+  ...Object.keys(VALID).map(
     (tool): Case => [
       "an unknown argument",
       tool,
@@ -407,7 +406,6 @@ describe("input validation", () => {
     ["empty myip", "update_dyndns", { myip: "" }],
     ["empty type filter", "list_dns_records", { type: "" }],
     ["empty status filter", "list_invoices", { status: "" }],
-    ["an unknown argument on a read tool", "list_dns_records", { TTL: 120 }],
   ])("accepts %s", async (_label, tool, extra) => {
     await withHarness(
       (req, res) => {
@@ -421,7 +419,7 @@ describe("input validation", () => {
         } else if (req.method === "POST") {
           res.writeHead(201, { Location: "/domains/42/forwards/www" });
           res.end();
-        } else if (req.method === "PUT") {
+        } else if (req.method === "PUT" || req.url?.endsWith("/forwards/www")) {
           sendJson(res, 200, { host: "www", url: "http://example.com", frame: false });
         } else {
           sendJson(res, 200, []);

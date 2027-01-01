@@ -1,6 +1,7 @@
 import { isIP } from "node:net";
 import { domainToASCII } from "node:url";
 import { CAA_TAGS, type DNSRecord } from "../domeneshop/index.js";
+import { txtValue } from "./emailDns.js";
 import { isUnscopedIP } from "./fields.js";
 
 /** Every writable DNS record field; `id` is read-only. */
@@ -66,6 +67,35 @@ const TYPES_WITH_HOSTNAME_DATA: ReadonlySet<string> = new Set([
   "NS",
   "SRV",
 ]);
+
+/**
+ * Whether two records for one host say the same thing, apart from `ttl`.
+ * Compares values as DNS does: hostnames and IPv6 addresses have several
+ * spellings, while TXT is case-sensitive.
+ */
+export function isSameRecord(a: DNSRecord, b: DNSRecord): boolean {
+  const type = a.type.toUpperCase();
+  const fields = REQUIRED_FIELDS[type] ?? [];
+  return (
+    type === b.type.toUpperCase() &&
+    comparableData(type, a.data) === comparableData(type, b.data) &&
+    fields.every((field) => comparable(a[field]) === comparable(b[field]))
+  );
+}
+
+function comparableData(type: string, data: string): string {
+  if (TYPES_WITH_HOSTNAME_DATA.has(type) && data !== ".") {
+    return data.replace(/\.$/, "").toLowerCase();
+  }
+  if (type === "AAAA" && isIP(data) === 6 && isUnscopedIP(data)) {
+    return new URL(`http://[${data}]`).hostname;
+  }
+  return type === "TXT" ? txtValue(data) : data;
+}
+
+function comparable(value: unknown): string {
+  return String(value).toLowerCase();
+}
 
 /** Underscores are allowed: CNAME targets such as `_acme-challenge.example.net` are common. */
 const LABEL = "[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?";

@@ -36,10 +36,24 @@ export const dnsRecordOutput = z.looseObject({
   tag: z.union([z.number(), z.string()]).optional(),
 });
 
+export const replacedRecordOutput = dnsRecordOutput.extend({ previous: dnsRecordOutput });
+
+export const deletedRecordOutput = z.looseObject({
+  message: z.string(),
+  deleted: dnsRecordOutput,
+});
+
 export const forwardOutput = z.looseObject({
   host: z.string(),
   url: z.string(),
   frame: z.boolean().optional(),
+});
+
+export const replacedForwardOutput = forwardOutput.extend({ previous: forwardOutput });
+
+export const deletedForwardOutput = z.looseObject({
+  message: z.string(),
+  deleted: forwardOutput,
 });
 
 export const invoiceOutput = z.looseObject({

@@ -8,9 +8,11 @@ import { sendJson } from "#testing/testServer.js";
  * A tiny in-memory DNS zone behind the test server, so patch/upsert can be
  * exercised through their full read-then-write sequence.
  */
-function fakeZone(initial: DNSRecord[]) {
+function fakeZone(initial: DNSRecord[], { ignoreHostCase = false } = {}) {
   const records = new Map(initial.map((r) => [r.id ?? 0, { ...r }]));
   let nextId = 100;
+  const sameHost = (a: string, b: string): boolean =>
+    ignoreHostCase ? a.toLowerCase() === b.toLowerCase() : a === b;
 
   const handler = (req: IncomingMessage, res: ServerResponse, body: string): void => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -29,7 +31,7 @@ function fakeZone(initial: DNSRecord[]) {
         res,
         200,
         [...records.values()].filter(
-          (r) => (host === null || r.host === host) && (type === null || r.type === type),
+          (r) => (host === null || sameHost(r.host, host)) && (type === null || r.type === type),
         ),
       );
     } else if (req.method === "GET" && id !== undefined) {
@@ -48,6 +50,10 @@ function fakeZone(initial: DNSRecord[]) {
       const newId = nextId++;
       records.set(newId, { ttl: 3600, ...(JSON.parse(body) as DNSRecord), id: newId });
       sendJson(res, 201, { id: newId });
+    } else if (req.method === "DELETE" && id !== undefined) {
+      const existed = records.delete(id);
+      res.writeHead(existed ? 204 : 404);
+      res.end();
     } else {
       res.writeHead(405);
       res.end();
@@ -135,52 +141,45 @@ describe("dns record tools", () => {
     );
   });
 
-  it("updates a DNS record, sending every field through to the API", async () => {
-    let received: Record<string, unknown> = {};
-    await withHarness(
-      (req, res, body) => {
-        if (req.method === "GET") {
-          sendJson(res, 200, { id: 7, ...received });
-          return;
-        }
-        received = JSON.parse(body) as Record<string, unknown>;
-        res.writeHead(204);
-        res.end();
-      },
-      async (harness) => {
-        const result = await harness.client.callTool({
-          name: "update_dns_record",
-          arguments: {
-            domain_id: 42,
-            record_id: 7,
-            host: "www",
-            type: "A",
-            data: "5.6.7.8",
-            ttl: 120,
-          },
-        });
+  it("updates a DNS record, sending every field and returning the old values", async () => {
+    const old = { id: 7, host: "www", type: "A", data: "1.2.3.4", ttl: 600 };
+    await withHarness(fakeZone([old]).handler, async (harness) => {
+      const result = await harness.client.callTool({
+        name: "update_dns_record",
+        arguments: {
+          domain_id: 42,
+          record_id: 7,
+          host: "www",
+          type: "A",
+          data: "5.6.7.8",
+          ttl: 120,
+        },
+      });
 
-        expect(result.isError).not.toBe(true);
-        expect(harness.apiServer.requests[0]?.method).toBe("PUT");
-        expect(harness.apiServer.requests[0]?.url).toBe("/domains/42/dns/7");
-        expect(received["data"]).toBe("5.6.7.8");
-        expect(received["ttl"]).toBe(120);
-        expect(harness.apiServer.requests[1]?.method).toBe("GET");
-        expect(resultText(result)).toContain("5.6.7.8");
-      },
-    );
+      expect(result.isError).not.toBe(true);
+      expect(harness.apiServer.requests.map(({ method, url }) => `${method} ${url}`)).toEqual([
+        "GET /domains/42/dns/7",
+        "PUT /domains/42/dns/7",
+        "GET /domains/42/dns/7",
+      ]);
+      const sent = { host: "www", type: "A", data: "5.6.7.8", ttl: 120 };
+      expect(JSON.parse(harness.apiServer.requests[1]?.body ?? "{}")).toEqual(sent);
+      expect(result.structuredContent).toEqual({ id: 7, ...sent, previous: old });
+    });
   });
 
   it("returns the record that was sent when the read-back after a write fails", async () => {
+    const zone = fakeZone([{ id: 7, host: "www", type: "A", data: "1.2.3.4" }]);
+    let written = false;
     await withHarness(
-      (req, res) => {
-        if (req.method === "GET") {
+      (req, res, body) => {
+        if (written) {
           res.writeHead(500);
           res.end();
           return;
         }
-        res.writeHead(204);
-        res.end();
+        written = req.method === "PUT";
+        zone.handler(req, res, body);
       },
       async (harness) => {
         const result = await harness.client.callTool({
@@ -189,29 +188,226 @@ describe("dns record tools", () => {
         });
 
         expect(result.isError).not.toBe(true);
-        expect(result.structuredContent).toMatchObject({ id: 7, data: "5.6.7.8" });
+        expect(result.structuredContent).toMatchObject({
+          id: 7,
+          data: "5.6.7.8",
+          previous: { data: "1.2.3.4" },
+        });
       },
     );
   });
 
-  it("deletes a DNS record", async () => {
+  it("deletes a DNS record and returns it, so it can be created again", async () => {
+    const old = { id: 7, host: "@", type: "MX", data: "mx.example.com", ttl: 600, priority: 10 };
+    const zone = fakeZone([old]);
+    await withHarness(zone.handler, async (harness) => {
+      const result = await harness.client.callTool({
+        name: "delete_dns_record",
+        arguments: { domain_id: 42, record_id: 7 },
+      });
+
+      expect(result.isError).not.toBe(true);
+      expect(result.structuredContent).toEqual({
+        message: "DNS record 7 deleted from domain 42.",
+        deleted: old,
+      });
+      expect(zone.records.size).toBe(0);
+    });
+  });
+
+  it.each([
+    ["update_dns_record", { record_id: 7, host: "www", type: "A", data: "5.6.7.8" }],
+    ["delete_dns_record", { record_id: 7 }],
+    ["create_dns_record", { host: "www", type: "A", data: "5.6.7.8" }],
+  ])("%s changes nothing when the current records cannot be read", async (name, args) => {
     await withHarness(
       (_req, res) => {
-        res.writeHead(204);
+        res.writeHead(500);
         res.end();
       },
       async (harness) => {
         const result = await harness.client.callTool({
-          name: "delete_dns_record",
-          arguments: { domain_id: 42, record_id: 7 },
+          name,
+          arguments: { domain_id: 42, ...args },
         });
 
-        expect(result.isError).not.toBe(true);
-        expect(harness.apiServer.requests[0]?.method).toBe("DELETE");
-        expect(harness.apiServer.requests[0]?.url).toBe("/domains/42/dns/7");
+        expect(result.isError).toBe(true);
+        expect(harness.apiServer.requests.map((r) => r.method)).toEqual(["GET"]);
       },
     );
   });
+
+  it("accepts a null ttl from the API and does not send it back", async () => {
+    const stored = { id: 7, host: "www", type: "A", data: "1.2.3.4", ttl: null };
+    const zone = fakeZone([stored as unknown as DNSRecord]);
+    await withHarness(zone.handler, async (harness) => {
+      const result = await harness.client.callTool({
+        name: "patch_dns_record",
+        arguments: { domain_id: 42, record_id: 7, data: "5.6.7.8" },
+      });
+
+      expect(result.isError, resultText(result)).not.toBe(true);
+      const put = harness.apiServer.requests.find((r) => r.method === "PUT");
+      expect(JSON.parse(put?.body ?? "{}")).toEqual({ host: "www", type: "A", data: "5.6.7.8" });
+    });
+  });
+});
+
+describe("create_dns_record", () => {
+  const MX = { host: "@", type: "MX", data: "mx.example.com", priority: 10 };
+  const CAA = { host: "@", type: "CAA", data: "letsencrypt.org", flags: 0, tag: 0 };
+
+  it.each<[string, DNSRecord, Record<string, unknown>]>([
+    [
+      "an A record with another ttl",
+      { host: "www", type: "A", data: "192.0.2.1", ttl: 600 },
+      { host: "WWW", type: "A", data: "192.0.2.1", ttl: 3600 },
+    ],
+    ["a hostname spelled differently", MX, { ...MX, data: "MX.example.com." }],
+    ["a CAA tag in capitals", CAA, { ...CAA, tag: "ISSUE" }],
+    [
+      "an IPv6 address written out in full",
+      { host: "www", type: "AAAA", data: "2001:db8::1" },
+      { host: "www", type: "AAAA", data: "2001:0DB8:0:0:0:0:0:1" },
+    ],
+  ])("refuses a duplicate: %s", async (_label, stored, args) => {
+    const handler = fakeZone([{ id: 5, ...stored }], { ignoreHostCase: true }).handler;
+    await withHarness(handler, async (harness) => {
+      const result = await harness.client.callTool({
+        name: "create_dns_record",
+        arguments: { domain_id: 42, ...args },
+      });
+
+      expect(result.isError).toBe(true);
+      expect(resultText(result)).toContain("already exists (ID 5)");
+      expect(harness.apiServer.requests.every((r) => r.method === "GET")).toBe(true);
+    });
+  });
+
+  it.each<[string, DNSRecord, Record<string, unknown>]>([
+    [
+      "another address for the host",
+      { host: "www", type: "A", data: "192.0.2.1" },
+      { host: "www", type: "A", data: "192.0.2.2" },
+    ],
+    ["the same MX target with another priority", MX, { ...MX, priority: 20 }],
+    [
+      "a TXT value that differs only in case",
+      { host: "@", type: "TXT", data: "token=abc" },
+      { host: "@", type: "TXT", data: "token=ABC" },
+    ],
+    [
+      "the same value on another host",
+      { host: "www", type: "A", data: "192.0.2.1" },
+      { host: "api", type: "A", data: "192.0.2.1" },
+    ],
+  ])("allows %s", async (_label, stored, args) => {
+    const zone = fakeZone([{ id: 5, ...stored }]);
+    await withHarness(zone.handler, async (harness) => {
+      const result = await harness.client.callTool({
+        name: "create_dns_record",
+        arguments: { domain_id: 42, ...args },
+      });
+
+      expect(result.isError, resultText(result)).not.toBe(true);
+      expect(zone.records.size).toBe(2);
+    });
+  });
+});
+
+describe("undoing a change with the values a tool returned", () => {
+  const stored: DNSRecord[] = [
+    { id: 7, host: "www", type: "A", data: "192.0.2.1", ttl: 600 },
+    { id: 7, host: "@", type: "TXT", data: "v=spf1 -all", ttl: 3600 },
+    { id: 7, host: "@", type: "CAA", data: "letsencrypt.org", ttl: 3600, flags: 0, tag: 0 },
+    {
+      id: 7,
+      host: "_sip._tcp",
+      type: "SRV",
+      data: "sip.example.com",
+      ttl: 3600,
+      priority: 1,
+      weight: 2,
+      port: 3,
+    },
+  ];
+
+  it.each(stored)("recreates a deleted $type record", async (record) => {
+    const zone = fakeZone([record]);
+    await withHarness(zone.handler, async (harness) => {
+      const result = await harness.client.callTool({
+        name: "delete_dns_record",
+        arguments: { domain_id: 42, record_id: 7 },
+      });
+      const { id: _id, ...deleted } = (result.structuredContent as { deleted: DNSRecord }).deleted;
+      const restored = await harness.client.callTool({
+        name: "create_dns_record",
+        arguments: { domain_id: 42, ...deleted },
+      });
+
+      expect(restored.isError, resultText(restored)).not.toBe(true);
+      expect([...zone.records.values()]).toEqual([{ ...record, id: 100 }]);
+    });
+  });
+
+  it.each(stored)("puts an overwritten $type record back", async (record) => {
+    const zone = fakeZone([record]);
+    await withHarness(zone.handler, async (harness) => {
+      const result = await harness.client.callTool({
+        name: "update_dns_record",
+        arguments: {
+          domain_id: 42,
+          record_id: 7,
+          host: record.host,
+          type: "CNAME",
+          data: "a.example.net",
+        },
+      });
+      const { id: _id, ...previous } = (result.structuredContent as { previous: DNSRecord })
+        .previous;
+      const restored = await harness.client.callTool({
+        name: "update_dns_record",
+        arguments: { domain_id: 42, record_id: 7, ...previous },
+      });
+
+      expect(restored.isError, resultText(restored)).not.toBe(true);
+      expect(zone.records.get(7)).toEqual(record);
+    });
+  });
+});
+
+describe("parallel writes", () => {
+  it("keeps both changes when two patches hit the same record", async () => {
+    const zone = fakeZone([{ id: 7, host: "www", type: "A", data: "192.0.2.1", ttl: 3600 }]);
+    await withHarness(zone.handler, async (harness) => {
+      await Promise.all(
+        [{ ttl: 600 }, { data: "192.0.2.2" }].map((change) =>
+          harness.client.callTool({
+            name: "patch_dns_record",
+            arguments: { domain_id: 42, record_id: 7, ...change },
+          }),
+        ),
+      );
+
+      expect(zone.records.get(7)).toMatchObject({ ttl: 600, data: "192.0.2.2" });
+    });
+  });
+
+  it.each(["upsert_dns_record", "create_dns_record"])(
+    "%s creates one record when called twice at once",
+    async (name) => {
+      const zone = fakeZone([]);
+      await withHarness(zone.handler, async (harness) => {
+        const call = {
+          name,
+          arguments: { domain_id: 42, host: "www", type: "A", data: "192.0.2.1" },
+        };
+        await Promise.all([harness.client.callTool(call), harness.client.callTool(call)]);
+
+        expect(zone.records.size).toBe(1);
+      });
+    },
+  );
 });
 
 describe("patch_dns_record", () => {
@@ -234,7 +430,12 @@ describe("patch_dns_record", () => {
         ttl: 300,
         priority: 10,
       });
-      expect(result.structuredContent).toMatchObject({ id: 7, data: "mx2.example.com", ttl: 300 });
+      expect(result.structuredContent).toMatchObject({
+        id: 7,
+        data: "mx2.example.com",
+        ttl: 300,
+        previous: { id: 7, data: "mx1.example.com", ttl: 300, priority: 10 },
+      });
     });
   });
 
@@ -338,6 +539,7 @@ describe("upsert_dns_record", () => {
       expect(result.structuredContent).toMatchObject({
         action: "updated",
         record: { id: 5, data: "203.0.113.10", ttl: 600 },
+        previous: { id: 5, data: "198.51.100.1", ttl: 600 },
       });
       expect(harness.apiServer.requests.some((r) => r.method === "POST")).toBe(false);
       expect(zone.records.size).toBe(1);
@@ -376,6 +578,35 @@ describe("upsert_dns_record", () => {
       expect(result.isError).toBe(true);
       expect(resultText(result)).toContain("missing: priority");
       expect(harness.apiServer.requests.some((r) => r.method === "POST")).toBe(false);
+    });
+  });
+
+  it("refuses to replace a TXT record that holds something else", async () => {
+    const spf = { id: 1, host: "@", type: "TXT", data: "v=spf1 -all" };
+    const zone = fakeZone([spf]);
+    await withHarness(zone.handler, async (harness) => {
+      const result = await harness.client.callTool({
+        name: "upsert_dns_record",
+        arguments: { domain_id: 42, host: "@", type: "TXT", data: "google-site-verification=abc" },
+      });
+
+      expect(result.isError).toBe(true);
+      expect(resultText(result)).toContain("v=spf1 -all");
+      expect(resultText(result)).toContain("record_id 1");
+      expect(zone.records.get(1)).toEqual(spf);
+    });
+  });
+
+  it("updates the ttl of a TXT record with the same value", async () => {
+    const zone = fakeZone([{ id: 1, host: "@", type: "TXT", data: '"v=spf1 -all"', ttl: 3600 }]);
+    await withHarness(zone.handler, async (harness) => {
+      const result = await harness.client.callTool({
+        name: "upsert_dns_record",
+        arguments: { domain_id: 42, host: "@", type: "TXT", data: "v=spf1 -all", ttl: 600 },
+      });
+
+      expect(result.isError, resultText(result)).not.toBe(true);
+      expect(zone.records.get(1)).toMatchObject({ ttl: 600 });
     });
   });
 

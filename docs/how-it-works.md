@@ -48,13 +48,17 @@ assistant can act on. This does not catch a valid value that is simply wrong.
 
 ### If something goes wrong
 
-There is no undo button, and the server keeps no history. What you can do:
+There is no undo button, and the server keeps no history. But every tool that
+changes or deletes a DNS record or forward hands the old values to the
+assistant, so you can:
 
+- **After a mistake**, ask *"Put it back the way it was"* in the same chat. A
+  deleted record comes back with a new ID. Dynamic DNS updates are the
+  exception: they don't return the old address.
 - **Before a big change**, ask *"List all DNS records for example.no"* and keep
-  the answer.
-- **After a mistake**, ask the assistant to put the old values back, from that
-  list or from earlier in the chat. Tools that change something return only the
-  new values, so this works only if the old ones were shown first.
+  the answer somewhere safe, since a chat can be lost.
+- **Avoid changing the same domain from two apps at once.** The server makes its
+  own changes one at a time, but cannot see what another app is doing.
 - Expect a delay. Others may see the old value until its [TTL](#dns-words) runs
   out, usually within an hour.
 

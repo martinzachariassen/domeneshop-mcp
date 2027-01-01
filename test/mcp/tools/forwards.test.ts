@@ -39,29 +39,51 @@ describe("forward tools", () => {
     );
   });
 
-  it("updates a forward", async () => {
-    let received: Record<string, unknown> = {};
+  it("updates a forward and returns the old values", async () => {
+    const old = { host: "www", url: "https://example.com", frame: false };
+    const updated = { host: "www", url: "https://updated.example.com", frame: true };
     await withHarness(
-      (_req, res, body) => {
-        received = JSON.parse(body) as Record<string, unknown>;
-        sendJson(res, 200, { host: "www", url: "https://updated.example.com", frame: true });
+      (req, res) => {
+        sendJson(res, 200, req.method === "GET" ? old : updated);
       },
       async (harness) => {
         const result = await harness.client.callTool({
           name: "update_forward",
-          arguments: {
-            domain_id: 42,
-            host: "www",
-            url: "https://updated.example.com",
-            frame: true,
-          },
+          arguments: { domain_id: 42, ...updated },
         });
 
         expect(result.isError).not.toBe(true);
-        expect(harness.apiServer.requests[0]?.method).toBe("PUT");
-        expect(harness.apiServer.requests[0]?.url).toBe("/domains/42/forwards/www");
-        expect(received["frame"]).toBe(true);
-        expect(resultText(result)).toContain("updated.example.com");
+        expect(harness.apiServer.requests.map(({ method, url }) => `${method} ${url}`)).toEqual([
+          "GET /domains/42/forwards/www",
+          "PUT /domains/42/forwards/www",
+        ]);
+        expect(JSON.parse(harness.apiServer.requests[1]?.body ?? "{}")).toEqual(updated);
+        expect(result.structuredContent).toEqual({ ...updated, previous: old });
+      },
+    );
+  });
+
+  it("keeps both changes when two updates hit the same forward", async () => {
+    let stored = { host: "www", url: "https://example.com", frame: false };
+    await withHarness(
+      (req, res, body) => {
+        if (req.method === "PUT") {
+          stored = JSON.parse(body) as typeof stored;
+        }
+        sendJson(res, 200, stored);
+      },
+      async (harness) => {
+        const update = (args: Record<string, unknown>) =>
+          harness.client.callTool({
+            name: "update_forward",
+            arguments: { domain_id: 42, host: "www", ...args },
+          });
+        await Promise.all([
+          update({ url: "https://a.example.com", frame: true }),
+          update({ url: "https://b.example.com" }),
+        ]);
+
+        expect(stored).toEqual({ host: "www", url: "https://b.example.com", frame: true });
       },
     );
   });
@@ -97,7 +119,7 @@ describe("forward tools", () => {
     );
   });
 
-  it("does not update a forward whose stored frame cannot be read", async () => {
+  it("does not update a forward that cannot be read", async () => {
     await withHarness(
       (_req, res) => {
         sendJson(res, 404, { code: "NotFound", help: "Forward not found" });
@@ -114,9 +136,14 @@ describe("forward tools", () => {
     );
   });
 
-  it("deletes a forward", async () => {
+  it("deletes a forward and returns it, so it can be created again", async () => {
+    const old = { host: "www", url: "https://example.com", frame: true };
     await withHarness(
-      (_req, res) => {
+      (req, res) => {
+        if (req.method === "GET") {
+          sendJson(res, 200, old);
+          return;
+        }
         res.writeHead(204);
         res.end();
       },
@@ -127,8 +154,14 @@ describe("forward tools", () => {
         });
 
         expect(result.isError).not.toBe(true);
-        expect(harness.apiServer.requests[0]?.method).toBe("DELETE");
-        expect(harness.apiServer.requests[0]?.url).toBe("/domains/42/forwards/www");
+        expect(harness.apiServer.requests.map(({ method, url }) => `${method} ${url}`)).toEqual([
+          "GET /domains/42/forwards/www",
+          "DELETE /domains/42/forwards/www",
+        ]);
+        expect(result.structuredContent).toEqual({
+          message: "Forward for host 'www' deleted from domain 42.",
+          deleted: old,
+        });
       },
     );
   });
@@ -174,7 +207,11 @@ describe("forward tools", () => {
 
   it("update_forward returns the sent forward when the API answers 204", async () => {
     await withHarness(
-      (_req, res) => {
+      (req, res) => {
+        if (req.method === "GET") {
+          sendJson(res, 200, { host: "www", url: "https://example.com", frame: true });
+          return;
+        }
         res.writeHead(204);
         res.end();
       },
@@ -189,6 +226,7 @@ describe("forward tools", () => {
           host: "www",
           url: "https://example.org",
           frame: false,
+          previous: { host: "www", url: "https://example.com", frame: true },
         });
       },
     );
