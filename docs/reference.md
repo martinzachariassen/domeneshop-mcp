@@ -96,6 +96,9 @@ flowchart TD
 
 - **Fields left out:** `patch_dns_record` keeps them. `update_dns_record` drops them,
   and the TTL goes back to 3600 seconds.
+- **Host and type are fixed:** Domeneshop cannot change them on an existing record.
+  `patch_dns_record` and `update_dns_record` refuse, and say to delete the record and
+  create a new one.
 - **Old values:** tools that update or delete a record or forward return what was
   there before, as `previous` or `deleted`.
 - **Why `upsert_dns_record` refuses:** several records of one type are normal for `MX`

@@ -330,8 +330,10 @@ describe("input validation", () => {
 
   it.each([
     ["patch_dns_record", { data: "2001:db8::1" }, "A records need an IPv4 address"],
-    ["patch_dns_record", { type: "AAAA" }, "AAAA records need an IPv6 address"],
-    ["patch_dns_record", { type: "MX" }, "missing: priority"],
+    ["patch_dns_record", { type: "AAAA" }, "cannot change"],
+    ["patch_dns_record", { host: "api" }, "cannot change"],
+    ["update_dns_record", { type: "CNAME", data: "a.example.net" }, "cannot change"],
+    ["update_dns_record", { host: "api" }, "cannot change"],
     ["upsert_dns_record", { data: "example.com" }, "A records need an IPv4 address"],
     ["upsert_dns_record", { type: "AAAA" }, "AAAA records need an IPv6 address"],
   ])("validates the merged record on %s %j without writing", async (tool, extra, fragment) => {

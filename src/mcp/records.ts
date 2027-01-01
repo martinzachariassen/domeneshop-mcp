@@ -31,25 +31,42 @@ export function pickRecord(
   return mergeRecord({ host: source.host, type: source.type, data: source.data }, source);
 }
 
-const FIELDS_SHARED_BY_ALL_TYPES: ReadonlySet<string> = new Set(["host", "type", "data", "ttl"]);
-
 /**
  * Overlays the fields set in `patch` onto `existing`. Fields the patch leaves
- * undefined keep their stored value, except type-specific ones (e.g. MX
- * `priority`) when the patch changes the type. The read-only `id` is not sent back.
+ * undefined keep their stored value. Host and type always do, since the API
+ * answers 412 even when only their spelling differs; `assertSameHostAndType`
+ * is what refuses a real change. The read-only `id` is not sent back.
  */
 export function mergeRecord(existing: DNSRecord, patch: RecordFields): DNSRecord {
-  const typeChanged =
-    patch.type !== undefined && patch.type.toUpperCase() !== existing.type.toUpperCase();
-  const merged: DNSRecord = { host: existing.host, type: existing.type, data: existing.data };
+  const { host, type } = existing;
+  const merged: DNSRecord = { host, type, data: existing.data };
   for (const field of RECORD_FIELDS) {
-    const keepStored = !typeChanged || FIELDS_SHARED_BY_ALL_TYPES.has(field);
-    const value = patch[field] ?? (keepStored ? existing[field] : undefined);
+    const value = patch[field] ?? existing[field];
     if (value !== undefined) {
       Object.assign(merged, { [field]: value });
     }
   }
-  return merged;
+  return { ...merged, host, type };
+}
+
+/** The API cannot change the host or type of a record, so say what to do instead. */
+export function assertSameHostAndType(
+  existing: DNSRecord,
+  { host = existing.host, type = existing.type }: RecordFields,
+): void {
+  const changes: string[] = [];
+  if (normalizeHost(host) !== normalizeHost(existing.host)) {
+    changes.push(`host (${existing.host} to ${host})`);
+  }
+  if (type.toUpperCase() !== existing.type.toUpperCase()) {
+    changes.push(`type (${existing.type} to ${type})`);
+  }
+  if (changes.length > 0) {
+    throw new Error(
+      `Domeneshop cannot change the ${changes.join(" and ")} of an existing record. Nothing was changed. ` +
+        "Delete it with delete_dns_record and create the new one with create_dns_record instead.",
+    );
+  }
 }
 
 const REQUIRED_FIELDS: Partial<Record<string, readonly (keyof DNSRecord)[]>> = {

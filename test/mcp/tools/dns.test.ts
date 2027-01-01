@@ -8,6 +8,7 @@ import { sendJson } from "#testing/testServer.js";
  * A tiny in-memory DNS zone behind the test server, so patch/upsert can be
  * exercised through their full read-then-write sequence.
  */
+/** Refuses a new host or type on an existing record with 412, as the live API does. */
 function fakeZone(initial: DNSRecord[], { ignoreHostCase = false } = {}) {
   const records = new Map(initial.map((r) => [r.id ?? 0, { ...r }]));
   let nextId = 100;
@@ -43,7 +44,13 @@ function fakeZone(initial: DNSRecord[], { ignoreHostCase = false } = {}) {
         res.end();
       }
     } else if (req.method === "PUT" && id !== undefined) {
-      records.set(id, { ttl: 3600, ...(JSON.parse(body) as DNSRecord), id });
+      const sent = JSON.parse(body) as DNSRecord;
+      const stored = records.get(id);
+      if (sent.host !== stored?.host || sent.type !== stored.type) {
+        sendJson(res, 412, { code: "record:illegalChange" });
+        return;
+      }
+      records.set(id, { ttl: 3600, ...sent, id });
       res.writeHead(204);
       res.end();
     } else if (req.method === "POST") {
@@ -354,15 +361,10 @@ describe("undoing a change with the values a tool returned", () => {
     const zone = fakeZone([record]);
     await withHarness(zone.handler, async (harness) => {
       const result = await harness.client.callTool({
-        name: "update_dns_record",
-        arguments: {
-          domain_id: 42,
-          record_id: 7,
-          host: record.host,
-          type: "CNAME",
-          data: "a.example.net",
-        },
+        name: "patch_dns_record",
+        arguments: { domain_id: 42, record_id: 7, ttl: 1200 },
       });
+      expect(zone.records.get(7)).toMatchObject({ ttl: 1200 });
       const { id: _id, ...previous } = (result.structuredContent as { previous: DNSRecord })
         .previous;
       const restored = await harness.client.callTool({
@@ -410,6 +412,62 @@ describe("parallel writes", () => {
   );
 });
 
+describe("changing the host or type of a record", () => {
+  const stored: DNSRecord = { id: 7, host: "www", type: "A", data: "192.0.2.1", ttl: 600 };
+  const complete = { host: "www", type: "A", data: "192.0.2.1" };
+
+  it.each([
+    ["update_dns_record", { ...complete, host: "api" }, "host (www to api)"],
+    [
+      "update_dns_record",
+      { ...complete, type: "CNAME", data: "a.example.net" },
+      "type (A to CNAME)",
+    ],
+    ["patch_dns_record", { host: "api" }, "host (www to api)"],
+    ["patch_dns_record", { type: "MX" }, "type (A to MX)"],
+    [
+      "patch_dns_record",
+      { host: "api", type: "AAAA", data: "2001:db8::1" },
+      "host (www to api) and type (A to AAAA)",
+    ],
+  ])("%s refuses %j without writing", async (name, change, described) => {
+    const zone = fakeZone([stored]);
+    await withHarness(zone.handler, async (harness) => {
+      const result = await harness.client.callTool({
+        name,
+        arguments: { domain_id: 42, record_id: 7, ...change },
+      });
+
+      expect(result.isError).toBe(true);
+      expect(resultText(result)).toContain(described);
+      expect(resultText(result)).toContain("delete_dns_record");
+      expect(resultText(result)).toContain("create_dns_record");
+      expect(harness.apiServer.requests.map((r) => r.method)).toEqual(["GET"]);
+      expect(zone.records.get(7)).toEqual(stored);
+    });
+  });
+
+  it.each([
+    ["update_dns_record", "Www", "WWW", { record_id: 7 }],
+    ["patch_dns_record", "Www", "WWW", { record_id: 7 }],
+    ["upsert_dns_record", "Www", "WWW", {}],
+    ["update_dns_record", "xn--bl-zia", "blå", { record_id: 7 }],
+    ["patch_dns_record", "xn--bl-zia", "blå", { record_id: 7 }],
+    ["upsert_dns_record", "xn--bl-zia", "blå", {}],
+  ])("%s keeps the stored host %s when given %s", async (name, storedHost, host, target) => {
+    const zone = fakeZone([{ ...stored, host: storedHost }]);
+    await withHarness(zone.handler, async (harness) => {
+      const result = await harness.client.callTool({
+        name,
+        arguments: { domain_id: 42, ...target, host, type: "A", data: "192.0.2.2" },
+      });
+
+      expect(result.isError, resultText(result)).not.toBe(true);
+      expect(zone.records.get(7)).toMatchObject({ host: storedHost, data: "192.0.2.2" });
+    });
+  });
+});
+
 describe("patch_dns_record", () => {
   it("changes only the given field and keeps ttl and priority", async () => {
     const zone = fakeZone([
@@ -439,27 +497,6 @@ describe("patch_dns_record", () => {
     });
   });
 
-  it("does not send the old type's fields when the type changes", async () => {
-    const zone = fakeZone([
-      { id: 7, host: "mail", type: "MX", data: "mx1.example.com", ttl: 300, priority: 10 },
-    ]);
-    await withHarness(zone.handler, async (harness) => {
-      const result = await harness.client.callTool({
-        name: "patch_dns_record",
-        arguments: { domain_id: 42, record_id: 7, type: "CNAME", data: "mail.example.net" },
-      });
-
-      expect(result.isError).not.toBe(true);
-      const put = harness.apiServer.requests.find((r) => r.method === "PUT");
-      expect(JSON.parse(put?.body ?? "{}")).toEqual({
-        host: "mail",
-        type: "CNAME",
-        data: "mail.example.net",
-        ttl: 300,
-      });
-    });
-  });
-
   it("sends a stored priority the API returned as a string back as a number", async () => {
     const zone = fakeZone([
       {
@@ -482,12 +519,12 @@ describe("patch_dns_record", () => {
     });
   });
 
-  it("validates the merged record, e.g. switching to SRV without weight and port", async () => {
-    const zone = fakeZone([{ id: 7, host: "_sip._tcp", type: "A", data: "1.2.3.4" }]);
+  it("validates the merged record, e.g. an SRV record stored without weight and port", async () => {
+    const zone = fakeZone([{ id: 7, host: "_sip._tcp", type: "SRV", data: "sip.example.com" }]);
     await withHarness(zone.handler, async (harness) => {
       const result = await harness.client.callTool({
         name: "patch_dns_record",
-        arguments: { domain_id: 42, record_id: 7, type: "SRV", priority: 10 },
+        arguments: { domain_id: 42, record_id: 7, priority: 10 },
       });
 
       expect(result.isError).toBe(true);
