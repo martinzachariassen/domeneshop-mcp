@@ -1,5 +1,15 @@
 # domeneshop-mcp
 
+## 2.1.0
+
+### Minor Changes
+
+- [#138](https://github.com/martinzachariassen/domeneshop-mcp/pull/138) [`1ca4ecf`](https://github.com/martinzachariassen/domeneshop-mcp/commit/1ca4ecfacbb66cc9006caa4f1253d2fedd3f8aa5) Thanks [@martinzachariassen](https://github.com/martinzachariassen)! - Add `check_email_dns`, a read-only tool that checks a domain's MX, SPF, DKIM and DMARC records and explains what is missing or wrong.
+
+### Patch Changes
+
+- [#139](https://github.com/martinzachariassen/domeneshop-mcp/pull/139) [`481b8be`](https://github.com/martinzachariassen/domeneshop-mcp/commit/481b8be8c083cf8477b600f4278d964346775ca0) Thanks [@martinzachariassen](https://github.com/martinzachariassen)! - `--help` now says that an AI app normally starts the program, and links to the setup guide.
+
 ## 2.0.12
 
 ### Patch Changes
