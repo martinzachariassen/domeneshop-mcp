@@ -109,8 +109,8 @@ npm run spec:update
 <summary>Test against the live API</summary>
 
 Use an account with a domain you can experiment on. The suite reads the account,
-and creates, changes and deletes a temporary `_mcp-e2e-*` TXT record and
-`mcp-e2e-*` forward on that domain. It also creates and deletes `mcp-probe-*`
+and creates, changes and deletes temporary `_mcp-e2e-*` and `mcp-e2e-*` DNS records
+and an `mcpe2e*` forward on that domain. It also creates and deletes `mcp-probe-*`
 records to find out how the API behaves where its documentation is silent, and
 prints the answers. Without these variables it is skipped.
 

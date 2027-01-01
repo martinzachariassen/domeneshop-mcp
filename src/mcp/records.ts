@@ -181,6 +181,11 @@ export function validateRecord(record: DNSRecord): void {
       `${record.type} records need a hostname as data, e.g. 'mail.example.com', got "${record.data}"`,
     );
   }
+  if (type === "ANAME" && record.host !== "@") {
+    throw new Error(
+      `Domeneshop only accepts ANAME records on the domain itself (host '@'), got host "${record.host}". Use a CNAME record for a subdomain.`,
+    );
+  }
   if (type === "DS" && typeof record.tag !== "number") {
     throw new Error("DS records need tag as a number: the key tag of the referenced DNSKEY");
   }

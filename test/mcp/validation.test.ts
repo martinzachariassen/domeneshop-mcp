@@ -230,6 +230,12 @@ const REJECTED: Case[] = [
     ],
   ),
   [
+    "ANAME on a subdomain",
+    "create_dns_record",
+    { domain_id: 42, host: "www", type: "ANAME", data: "example.com" },
+    "host '@'",
+  ],
+  [
     "AAAA with an IPv6 zone id",
     "create_dns_record",
     { ...VALID["create_dns_record"], type: "AAAA", data: "fe80::1%eth0" },
@@ -336,6 +342,7 @@ describe("input validation", () => {
     ["update_dns_record", { host: "api" }, "cannot change"],
     ["upsert_dns_record", { data: "example.com" }, "A records need an IPv4 address"],
     ["upsert_dns_record", { type: "AAAA" }, "AAAA records need an IPv6 address"],
+    ["upsert_dns_record", { type: "ANAME", data: "example.com" }, "host '@'"],
   ])("validates the merged record on %s %j without writing", async (tool, extra, fragment) => {
     const existing = { id: 7, host: "www", type: "A", data: "192.0.2.1", ttl: 3600 };
     await withHarness(

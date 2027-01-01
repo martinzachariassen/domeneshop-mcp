@@ -14,6 +14,8 @@ const enabled = Boolean(token && secret && Number.isInteger(domainId) && domainI
 
 const suffix = randomBytes(4).toString("hex");
 const recordHost = `_mcp-e2e-${suffix}`;
+const textWithNorwegianLetters = "blåbær, created by domeneshop-mcp e2e";
+const dynamicHosts = [`mcp-e2e-dyn1-${suffix}`, `mcp-e2e-dyn2-${suffix}`];
 const forwardHostWithoutHyphen = `mcpe2e${suffix}`;
 
 describe.skipIf(!enabled)("live Domeneshop API", () => {
@@ -28,6 +30,11 @@ describe.skipIf(!enabled)("live Domeneshop API", () => {
     return result;
   }
 
+  async function listDynamicRecords() {
+    const records = await api.dns.list(domainId);
+    return records.filter(({ host }) => dynamicHosts.includes(host));
+  }
+
   beforeAll(async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     await createServer(api).connect(serverTransport);
@@ -40,6 +47,12 @@ describe.skipIf(!enabled)("live Domeneshop API", () => {
       const id = recordId;
       await api.dns.delete(domainId, id).catch((error: unknown) => {
         leftovers.push(`DNS record ${String(id)} (${recordHost}): ${String(error)}`);
+      });
+    }
+    const dynamicRecords = enabled ? await listDynamicRecords() : [];
+    for (const { id, host } of dynamicRecords) {
+      await api.dns.delete(domainId, id ?? 0).catch((error: unknown) => {
+        leftovers.push(`DNS record ${String(id)} (${host}): ${String(error)}`);
       });
     }
     if (forwardCreated) {
@@ -102,7 +115,7 @@ describe.skipIf(!enabled)("live Domeneshop API", () => {
         domain_id: domainId,
         host: recordHost,
         type: "TXT",
-        data: "created by domeneshop-mcp e2e",
+        data: textWithNorwegianLetters,
       });
       const stored = created.structuredContent as { id: number; ttl: number };
       recordId = stored.id;
@@ -116,7 +129,16 @@ describe.skipIf(!enabled)("live Domeneshop API", () => {
         record_id: recordId,
         ttl: 600,
       });
-      expect(patched.structuredContent).toMatchObject({ ttl: 600, data: fetched.data });
+      expect(patched.structuredContent).toMatchObject({ ttl: 600, data: textWithNorwegianLetters });
+
+      const updated = await call("update_dns_record", {
+        domain_id: domainId,
+        record_id: recordId,
+        host: recordHost,
+        type: "TXT",
+        data: textWithNorwegianLetters,
+      });
+      expect(updated.structuredContent).toMatchObject({ ttl: 600, data: textWithNorwegianLetters });
 
       const upserted = await call("upsert_dns_record", {
         domain_id: domainId,
@@ -142,12 +164,27 @@ describe.skipIf(!enabled)("live Domeneshop API", () => {
     });
   });
 
+  describe("dynamic DNS", () => {
+    it("points several hostnames at an IPv4 and an IPv6 address", async () => {
+      const { domain } = await api.domains.get(domainId);
+      await call("update_dyndns", {
+        hostname: dynamicHosts.map((host) => `${host}.${domain}`).join(","),
+        myip: "192.0.2.1,2001:db8::1",
+      });
+
+      const records = await listDynamicRecords();
+      expect(records.map(({ host, data }) => `${host} ${data}`).sort()).toEqual(
+        dynamicHosts.flatMap((host) => [`${host} 192.0.2.1`, `${host} 2001:db8::1`]).sort(),
+      );
+    });
+  });
+
   describe("HTTP forward lifecycle", () => {
     it("creates, reads, updates (keeping frame) and deletes a forward", async () => {
       const created = await call("create_forward", {
         domain_id: domainId,
         host: forwardHostWithoutHyphen,
-        url: "https://example.com/",
+        url: "https://example.com/blåbær",
         frame: true,
       });
       forwardCreated = true;
@@ -155,6 +192,8 @@ describe.skipIf(!enabled)("live Domeneshop API", () => {
 
       const fetched = await api.forwards.get(domainId, forwardHostWithoutHyphen);
       expect(validateResponse("GET /domains/{domainId}/forwards/{host}", 200, fetched)).toEqual([]);
+
+      expect(fetched.url).toBe("https://example.com/blåbær");
 
       const updated = await call("update_forward", {
         domain_id: domainId,

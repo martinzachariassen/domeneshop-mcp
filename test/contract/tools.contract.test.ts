@@ -18,9 +18,10 @@ function recordArgs(record: Record<string, unknown>): Args {
   return { domain_id: 1, ...fields };
 }
 
-/** On a host without records, since an exact duplicate is refused. */
+/** Differs from every stored record, since an exact duplicate is refused. ANAME must stay on the root. */
 function newRecordArgs(record: Record<string, unknown>): Args {
-  return { ...recordArgs(record), host: "new" };
+  const change = record["type"] === "ANAME" ? { data: "new.example.net" } : { host: "new" };
+  return { ...recordArgs(record), ...change };
 }
 
 /** Valid arguments for every tool, and the operations each call must reach. */

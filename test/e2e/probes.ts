@@ -112,6 +112,11 @@ export async function probeApi(client: DomeneshopClient, domainId: number): Prom
       return first === second ? "yes, but it is the same record" : "yes, as two records";
     });
 
+    await ask("Is an ANAME record accepted on a subdomain?", async () => {
+      await create({ host: `${name}-m`, type: "ANAME", data: "example.com" });
+      return "yes";
+    });
+
     await ask("Is a null MX record accepted?", async () => {
       const id = await create({ host: `${name}-j`, type: "MX", data: ".", priority: 0 });
       const stored = await client.dns.get(domainId, id);

@@ -94,8 +94,8 @@ flowchart TD
   txt -- yes --> refuses
 ```
 
-- **Fields left out:** `patch_dns_record` keeps them. `update_dns_record` drops them,
-  and the TTL goes back to 3600 seconds.
+- **Fields left out:** `patch_dns_record` keeps them. `update_dns_record` needs every
+  field the record type requires, and keeps only the TTL.
 - **Host and type are fixed:** Domeneshop cannot change them on an existing record.
   `patch_dns_record` and `update_dns_record` refuse, and say to delete the record and
   create a new one.
@@ -106,8 +106,8 @@ flowchart TD
   verification code. It doesn't guess which one to replace.
 - **Duplicates:** `create_dns_record` refuses a record that already exists. Another
   value for the same host and type is fine.
-- **Checks before sending:** TTL, IP addresses, URLs and the fields each record
-  type needs are checked first. Arguments a tool doesn't know are rejected.
+- **Checks before sending:** TTL, IP addresses, URLs, the host of an `ANAME`
+  record and the fields each record type needs are checked first. Arguments a tool doesn't know are rejected.
 
 ## Record types
 
@@ -124,7 +124,10 @@ flowchart TD
 tag: `issue`, `issuewild` or `iodef`. `A` and `AAAA` data must be an address of the
 matching family, and the numeric fields are range-checked.
 
-TTL is 60 to 604800 seconds, and a multiple of 60.
+`ANAME` only works on the domain itself (host `@`). Use `CNAME` for a subdomain.
+
+TTL is 60 to 604800 seconds, and a multiple of 60. A new record gets 3600, one hour, if
+you don't say otherwise.
 
 ## MCP versions
 

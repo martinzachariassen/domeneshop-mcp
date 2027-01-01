@@ -134,6 +134,7 @@ export class HttpTransport {
         url.searchParams.set(key, value);
       }
     }
+    url.search = withPlainSeparators(url.search);
 
     const headers = new Headers({
       Accept: "application/json",
@@ -244,6 +245,11 @@ export class HttpTransport {
       attempt,
     });
   }
+}
+
+/** The dynamic DNS endpoint does not decode these, and answers 404 to lists and IPv6 addresses. */
+function withPlainSeparators(query: string): string {
+  return query.replaceAll("%2C", ",").replaceAll("%3A", ":");
 }
 
 /** Accepts both delta-seconds and an HTTP date, per RFC 9110. */

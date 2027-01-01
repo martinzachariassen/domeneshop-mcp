@@ -54,7 +54,7 @@ describe("dynamic DNS tools", () => {
 
         expect(result.isError).not.toBe(true);
         expect(harness.apiServer.requests[0]?.url).toBe(
-          "/dyndns/update?hostname=home.example.com&myip=192.0.2.1%2C2001%3Adb8%3A%3A1",
+          "/dyndns/update?hostname=home.example.com&myip=192.0.2.1,2001:db8::1",
         );
       },
     );
@@ -74,7 +74,7 @@ describe("dynamic DNS tools", () => {
 
         expect(result.isError).not.toBe(true);
         expect(harness.apiServer.requests[0]?.url).toBe(
-          "/dyndns/update?hostname=home.example.com%2Cvpn.example.com&myip=192.0.2.1",
+          "/dyndns/update?hostname=home.example.com,vpn.example.com&myip=192.0.2.1",
         );
       },
     );
@@ -94,7 +94,7 @@ describe("dynamic DNS tools", () => {
 
         expect(result.isError).not.toBe(true);
         expect(harness.apiServer.requests[0]?.url).toBe(
-          "/dyndns/update?hostname=a.example.com%2Cb.example.com&myip=192.0.2.1%2C2001%3Adb8%3A%3A1",
+          "/dyndns/update?hostname=a.example.com,b.example.com&myip=192.0.2.1,2001:db8::1",
         );
       },
     );
