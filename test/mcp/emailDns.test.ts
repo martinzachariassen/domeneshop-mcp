@@ -181,6 +181,10 @@ describe("checkEmailDns", () => {
     "all:x.no",
     "include:a%b.no",
     "192.0.2.1",
+    "ip4:192.0.2.5\ninclude:a.no",
+    "a:mail.example...com",
+    `a:${"a".repeat(64)}.example.no`,
+    "exists:%{r}.example.no",
   ])("spf: rejects the invalid term %s", (term) => {
     expect(check("spf", [txt("@", `v=spf1 ${term} -all`)])).toMatchObject({
       status: "fail",

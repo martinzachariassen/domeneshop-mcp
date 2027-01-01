@@ -118,7 +118,7 @@ function mxTargetProblem(
 
 function checkSpf(records: readonly DNSRecord[], receivesMail: boolean): EmailCheck {
   const spf = recordsAt(records, "@", "TXT").filter((record) =>
-    /^v=spf1(?:\s|$)/i.test(txtValue(record.data)),
+    /^v=spf1(?: |$)/i.test(txtValue(record.data)),
   );
   const [record] = spf;
   if (record === undefined) {

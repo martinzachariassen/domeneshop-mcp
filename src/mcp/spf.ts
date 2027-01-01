@@ -15,15 +15,17 @@ interface Term {
   valid: boolean;
 }
 
-const MACRO = "%\\{[slodiphcrtv]\\d*r?[.\\-+,/_=]*\\}";
+/** The macro letters c, r and t are valid only in the text an `exp` domain points to, never in a record. */
+const MACRO = "%\\{[slodiphv]\\d*r?[.\\-+,/_=]*\\}";
 const MACRO_STRING = `(?:${MACRO}|%[%_-]|[!-$&-~])*`;
 const TOP_LABEL = "(?:[a-z0-9]*[a-z][a-z0-9]*|[a-z0-9]+-[a-z0-9-]*[a-z0-9])";
 const MACRO_STRING_ONLY = new RegExp(`^${MACRO_STRING}$`, "i");
 const DOMAIN_SPEC = new RegExp(`^${MACRO_STRING}(?:\\.${TOP_LABEL}\\.?|${MACRO})$`, "i");
+const MAX_LABEL_LENGTH = 63;
 
 /** Reviews an SPF record by the grammar and evaluation rules of RFC 7208. */
 export function spfFindings(record: string): Finding[] {
-  const terms = record.trim().split(/\s+/).slice(1).map(parseTerm);
+  const terms = record.trim().split(/ +/).slice(1).map(parseTerm);
   return [...syntaxFindings(terms), ...evaluationFindings(terms)];
 }
 
@@ -119,7 +121,7 @@ function parseTerm(text: string): Term {
     const name = (modifier[1] ?? "").toLowerCase();
     const value = modifier[2] ?? "";
     const takesDomain = (SINGLE_USE_MODIFIERS as readonly string[]).includes(name);
-    const valid = (takesDomain ? DOMAIN_SPEC : MACRO_STRING_ONLY).test(value);
+    const valid = takesDomain ? isDomainSpec(value) : MACRO_STRING_ONLY.test(value);
     return { text, kind: "modifier", qualifier: "", name, valid };
   }
   const [, qualifier = "", mechanism = "", value = ""] =
@@ -137,9 +139,9 @@ function isValidMechanism(name: string, value: string): boolean {
       return value === "";
     case "include":
     case "exists":
-      return argument !== undefined && DOMAIN_SPEC.test(argument);
+      return argument !== undefined && isDomainSpec(argument);
     case "ptr":
-      return value === "" || (argument !== undefined && DOMAIN_SPEC.test(argument));
+      return value === "" || (argument !== undefined && isDomainSpec(argument));
     case "a":
     case "mx":
       return isValidAddressMechanism(value);
@@ -152,6 +154,15 @@ function isValidMechanism(name: string, value: string): boolean {
   }
 }
 
+/** Labels are checked only without macros, which expand to names unknown here. */
+function isDomainSpec(value: string): boolean {
+  const labels = value.replace(/\.$/, "").split(".");
+  const validLabels =
+    value.includes("%") ||
+    labels.every((label) => label !== "" && label.length <= MAX_LABEL_LENGTH);
+  return validLabels && DOMAIN_SPEC.test(value);
+}
+
 function isMechanism(name: string): boolean {
   return LOOKUP_MECHANISMS.has(name) || ["all", "ip4", "ip6"].includes(name);
 }
@@ -159,7 +170,7 @@ function isMechanism(name: string): boolean {
 /** `a` and `mx` take an optional domain and a prefix per address family, e.g. `a:example.no/24//64`. */
 function isValidAddressMechanism(value: string): boolean {
   const [, domain, ip4Prefix, ip6Prefix] = /^(.*?)(?:\/(\d+))?(?:\/\/(\d+))?$/.exec(value) ?? [];
-  const validDomain = !domain || (domain.startsWith(":") && DOMAIN_SPEC.test(domain.slice(1)));
+  const validDomain = !domain || (domain.startsWith(":") && isDomainSpec(domain.slice(1)));
   return validDomain && isPrefix(ip4Prefix, 32) && isPrefix(ip6Prefix, 128);
 }
 
