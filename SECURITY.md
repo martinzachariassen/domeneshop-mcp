@@ -25,7 +25,8 @@ and credited in the release notes unless you prefer otherwise.
 ## Verifying releases
 
 Releases are built and published by GitHub Actions only, never from a
-maintainer's machine.
+maintainer's machine. Dependencies are installed and the tests run in a job that
+has no permission to publish.
 
 - The npm package is published with
   [npm provenance](https://docs.npmjs.com/generating-provenance-statements),

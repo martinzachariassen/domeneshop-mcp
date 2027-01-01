@@ -8,8 +8,7 @@ import { VERSION } from "../src/version.js";
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(testDir, "..");
-const tsxBin = path.join(repoRoot, "node_modules", ".bin", "tsx");
-const cliPath = path.join(repoRoot, "src", "index.ts");
+const fromSource = ["--import", import.meta.resolve("tsx"), path.join(repoRoot, "src", "index.ts")];
 
 const baseEnv = { ...process.env };
 delete baseEnv["DOMENESHOP_API_TOKEN"];
@@ -23,10 +22,14 @@ interface CliResult {
 
 function runCli(args: string[], env: NodeJS.ProcessEnv): Promise<CliResult> {
   return new Promise((resolve, reject) => {
-    const child: ChildProcessWithoutNullStreams = spawn(tsxBin, [cliPath, ...args], {
-      env,
-      stdio: ["pipe", "pipe", "pipe"],
-    });
+    const child: ChildProcessWithoutNullStreams = spawn(
+      process.execPath,
+      [...fromSource, ...args],
+      {
+        env,
+        stdio: ["pipe", "pipe", "pipe"],
+      },
+    );
 
     let stdout = "";
     let stderr = "";
@@ -81,8 +84,8 @@ describe("CLI entry point", () => {
       }
     }
     const transport = new StdioClientTransport({
-      command: tsxBin,
-      args: [cliPath],
+      command: process.execPath,
+      args: fromSource,
       env: {
         ...env,
         DOMENESHOP_API_TOKEN: "token",
@@ -95,46 +98,78 @@ describe("CLI entry point", () => {
     await client.connect(transport);
     try {
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(9);
+      expect(tools).toHaveLength(10);
       expect(tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true);
     } finally {
       await client.close();
     }
   }, 15000);
 
-  it("shuts down cleanly on SIGTERM", async () => {
-    const child = spawn(tsxBin, [cliPath], {
-      env: {
-        ...baseEnv,
-        DOMENESHOP_API_TOKEN: "token",
-        DOMENESHOP_API_SECRET: "secret",
-        DOMENESHOP_DEBUG: "1",
-      },
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    let stderr = "";
-    await new Promise<void>((resolve) => {
-      child.stderr.on("data", (chunk: Buffer) => {
-        stderr += chunk.toString();
-        if (stderr.includes("connected over stdio")) {
-          resolve();
-        }
+  it.each([
+    ["legacy", "2025-11-25"],
+    ["auto", "2026-07-28"],
+  ] as const)(
+    "serves a %s client over stdio with MCP %s",
+    async (mode, version) => {
+      const transport = new StdioClientTransport({
+        command: process.execPath,
+        args: fromSource,
+        env: { DOMENESHOP_API_TOKEN: "token", DOMENESHOP_API_SECRET: "secret" },
+        stderr: "pipe",
       });
-    });
-    const exited = new Promise<number | null>((resolve) => {
-      child.on("exit", (code) => resolve(code));
-    });
-    child.kill("SIGTERM");
-    const code = await Promise.race([
-      exited,
-      new Promise<"timeout">((resolve) => setTimeout(() => resolve("timeout"), 5000)),
-    ]);
-    if (code === "timeout") {
-      child.kill("SIGKILL");
-    }
-    expect(code).toBe(0);
-    expect(stderr).toContain("received SIGTERM, shutting down");
-  }, 10000);
+      const client = new Client(
+        { name: "cli-test", version: "1.0.0" },
+        { versionNegotiation: { mode } },
+      );
+      await client.connect(transport);
+      try {
+        expect(client.getNegotiatedProtocolVersion()).toBe(version);
+        expect((await client.listTools()).tools.length).toBeGreaterThan(0);
+      } finally {
+        await client.close();
+      }
+    },
+    15000,
+  );
+
+  /** Windows has no SIGTERM: a kill ends the process without running any handler. */
+  it.skipIf(process.platform === "win32")(
+    "shuts down cleanly on SIGTERM",
+    async () => {
+      const child = spawn(process.execPath, fromSource, {
+        env: {
+          ...baseEnv,
+          DOMENESHOP_API_TOKEN: "token",
+          DOMENESHOP_API_SECRET: "secret",
+          DOMENESHOP_DEBUG: "1",
+        },
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+      let stderr = "";
+      await new Promise<void>((resolve) => {
+        child.stderr.on("data", (chunk: Buffer) => {
+          stderr += chunk.toString();
+          if (stderr.includes("connected over stdio")) {
+            resolve();
+          }
+        });
+      });
+      const exited = new Promise<number | null>((resolve) => {
+        child.on("exit", (code) => resolve(code));
+      });
+      child.kill("SIGTERM");
+      const code = await Promise.race([
+        exited,
+        new Promise<"timeout">((resolve) => setTimeout(() => resolve("timeout"), 5000)),
+      ]);
+      if (code === "timeout") {
+        child.kill("SIGKILL");
+      }
+      expect(code).toBe(0);
+      expect(stderr).toContain("received SIGTERM, shutting down");
+    },
+    10000,
+  );
 
   it("connects over stdio once credentials are present", async () => {
     const result = await runCli([], {

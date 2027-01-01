@@ -26,7 +26,7 @@ exposed.
 
 ## Tools
 
-There are 18 tools: 9 that only read, and 9 that change something. **Access** is
+There are 19 tools: 10 that only read, and 9 that change something. **Access** is
 what each tool reports to your app, which uses it to decide when to ask you.
 
 | Area | Tool | Access | Description |
@@ -34,6 +34,7 @@ what each tool reports to your app, which uses it to decide when to ask you.
 | Domains | `list_domains` | Read-only | List all domains on the account, optionally filtered by name |
 | | `get_domain` | Read-only | Get a single domain by its Domeneshop domain ID |
 | DNS | `list_dns_records` | Read-only | List a domain's records, optionally filtered by host and type |
+| | `find_dns_records` | Read-only | Find records across all domains by value, host or type; names the domains it could not read |
 | | `get_dns_record` | Read-only | Get a single record by ID |
 | | `create_dns_record` | Adds | Create a record and return it as stored |
 | | `update_dns_record` | Overwrites | Replace a whole record (see [Good to know](#good-to-know)) |
@@ -83,6 +84,12 @@ tag: `issue`, `issuewild` or `iodef`. `A` and `AAAA` data must be an address of 
 matching family, and the numeric fields are range-checked.
 
 TTL is 60 to 604800 seconds, and a multiple of 60.
+
+## MCP versions
+
+The server speaks the MCP version `2026-07-28`, and the older ones that start with
+an `initialize` request, up to `2025-11-25`. Your app and the server agree on one
+when they connect, so there is nothing to set.
 
 ## Command line
 

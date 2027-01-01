@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
-import { Client } from "@modelcontextprotocol/client";
+import { Client, type VersionNegotiationMode } from "@modelcontextprotocol/client";
 import { InMemoryTransport, type McpServer } from "@modelcontextprotocol/server";
+import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { describe, expect, it, vi } from "vitest";
-import { sendJson, withTestServer } from "#testing/testServer.js";
+import { neverRespond, sendJson, withTestServer } from "#testing/testServer.js";
 import { type CliIO, formatRequest, run, USAGE } from "../src/cli.js";
 import { VERSION } from "../src/version.js";
 
@@ -12,18 +13,20 @@ function fakeIO(overrides: Partial<CliIO> = {}) {
   const stdout: string[] = [];
   const stderr: string[] = [];
   const signals = new Map<string, (signal: NodeJS.Signals) => void>();
-  const servers: McpServer[] = [];
+  const factories: (() => McpServer)[] = [];
+  const close = vi.fn(() => Promise.resolve());
   const io: CliIO = {
     stdout: (text) => stdout.push(text),
     stderr: (text) => stderr.push(text),
-    connect: async (server) => {
-      servers.push(server);
+    serve: (createServer) => {
+      factories.push(createServer);
+      return { close };
     },
     onSignal: (signal, handler) => signals.set(signal, handler),
     exit: vi.fn(),
     ...overrides,
   };
-  return { io, stdout, stderr, signals, servers };
+  return { io, stdout, stderr, signals, factories, close };
 }
 
 /** Runs the CLI against a fake API that has no domains and lists them once through MCP. */
@@ -33,7 +36,7 @@ function listDomainsThroughCli(env: Record<string, string>) {
     async (apiServer) => {
       const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
       const { io, stderr } = fakeIO({
-        connect: (server) => server.connect(serverTransport),
+        serve: (createServer) => serveStdio(createServer, { transport: serverTransport }),
         apiBaseUrl: apiServer.baseUrl,
       });
       const client = new Client({ name: "cli-test", version: "1.0.0" });
@@ -80,10 +83,10 @@ describe("run", () => {
   });
 
   it("exits 1 with the message on invalid configuration", async () => {
-    const { io, stderr, servers } = fakeIO();
+    const { io, stderr, factories } = fakeIO();
     await expect(run([], {}, io)).resolves.toBe(1);
     expect(stderr.join("\n")).toContain("DOMENESHOP_API_TOKEN and DOMENESHOP_API_SECRET");
-    expect(servers).toHaveLength(0);
+    expect(factories).toHaveLength(0);
   });
 
   it("exits 1 when a tool filter names an unknown tool", async () => {
@@ -108,7 +111,9 @@ describe("run", () => {
 
   it("prints the stack of an unexpected error in debug mode", async () => {
     const { io, stderr } = fakeIO({
-      connect: () => Promise.reject(new Error("transport broke")),
+      serve: () => {
+        throw new Error("transport broke");
+      },
     });
     await expect(run([], { ...CREDENTIALS, DOMENESHOP_DEBUG: "1" }, io)).resolves.toBe(1);
     expect(stderr.join("\n")).toContain("domeneshop-mcp: transport broke");
@@ -116,31 +121,42 @@ describe("run", () => {
   });
 
   it("reports a non-Error failure as text", async () => {
-    const { io, stderr } = fakeIO({ connect: () => Promise.reject("plain string") });
+    const { io, stderr } = fakeIO({
+      serve: () => {
+        throw "plain string";
+      },
+    });
     await expect(run([], CREDENTIALS, io)).resolves.toBe(1);
     expect(stderr).toEqual(["domeneshop-mcp: plain string"]);
   });
 
-  it("connects quietly when debug is off", async () => {
-    const { io, stderr, servers } = fakeIO();
+  it("starts quietly when debug is off", async () => {
+    const { io, stderr, factories } = fakeIO();
     await expect(run([], CREDENTIALS, io)).resolves.toBeUndefined();
-    expect(servers).toHaveLength(1);
+    expect(factories).toHaveLength(1);
     expect(stderr).toEqual([]);
   });
 
-  it("logs warnings from the tool filters", async () => {
-    const { io, stderr } = fakeIO();
+  it("logs each warning from the tool filters once, however many servers are built", async () => {
+    const { io, stderr, factories } = fakeIO();
     await run(
       [],
       { ...CREDENTIALS, DOMENESHOP_READ_ONLY: "1", DOMENESHOP_TOOLS: "delete_forward" },
       io,
     );
-    expect(stderr.join("\n")).toContain("warning: delete_forward is listed in DOMENESHOP_TOOLS");
+    const atStartup = [...stderr];
+    expect(atStartup.join("\n")).toContain("warning: delete_forward is listed in DOMENESHOP_TOOLS");
+
+    factories[0]?.();
+    factories[0]?.();
+    expect(stderr).toEqual(atStartup);
   });
 
   it("serves only read-only tools in read-only mode", async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    const { io, stderr } = fakeIO({ connect: (server) => server.connect(serverTransport) });
+    const { io, stderr } = fakeIO({
+      serve: (createServer) => serveStdio(createServer, { transport: serverTransport }),
+    });
     const client = new Client({ name: "cli-test", version: "1.0.0" });
     try {
       const env = {
@@ -194,11 +210,82 @@ describe("run", () => {
   });
 
   it("exits 1 when closing the server fails", async () => {
-    const { io, signals, servers } = fakeIO();
+    const { io, signals, close } = fakeIO();
+    close.mockRejectedValue(new Error("close failed"));
     await run([], CREDENTIALS, io);
-    vi.spyOn(servers[0] as McpServer, "close").mockRejectedValue(new Error("close failed"));
     signals.get("SIGTERM")?.("SIGTERM");
     await vi.waitFor(() => expect(io.exit).toHaveBeenCalledWith(1));
+  });
+});
+
+describe.each<[string, VersionNegotiationMode, string]>([
+  ["an older client", "legacy", "2025-11-25"],
+  ["a client that asks for the newest version", "auto", "2026-07-28"],
+  ["a client that only accepts the newest version", { pin: "2026-07-28" }, "2026-07-28"],
+])("serving %s", (_label, mode, version) => {
+  async function withCliClient(
+    apiBaseUrl: string,
+    use: (client: Client) => Promise<void>,
+  ): Promise<void> {
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const { io } = fakeIO({
+      serve: (createServer) => serveStdio(createServer, { transport: serverTransport }),
+      apiBaseUrl,
+    });
+    const client = new Client(
+      { name: "cli-test", version: "1.0.0" },
+      { versionNegotiation: { mode } },
+    );
+    try {
+      await run([], CREDENTIALS, io);
+      await client.connect(clientTransport);
+      await use(client);
+    } finally {
+      await client.close();
+    }
+  }
+
+  it("negotiates the version, sends the instructions and runs a tool", async () => {
+    await withTestServer(
+      (_req, res) => sendJson(res, 200, [{ id: 1, domain: "example.no" }]),
+      async (apiServer) => {
+        await withCliClient(apiServer.baseUrl, async (client) => {
+          expect(client.getNegotiatedProtocolVersion()).toBe(version);
+          expect(client.getServerVersion()).toMatchObject({ name: "domeneshop-mcp" });
+          expect(client.getInstructions()).toContain("Domeneshop");
+          const result = await client.callTool({ name: "list_domains", arguments: {} });
+          expect(result.structuredContent).toEqual({
+            domains: [{ id: 1, domain: "example.no" }],
+          });
+        });
+      },
+    );
+  });
+
+  it("aborts the API request when the client cancels the call", async () => {
+    let connectionClosed = false;
+    await withTestServer(
+      (req, res, body) => {
+        res.on("close", () => {
+          connectionClosed = true;
+        });
+        neverRespond(req, res, body);
+      },
+      async (apiServer) => {
+        await withCliClient(apiServer.baseUrl, async (client) => {
+          const controller = new AbortController();
+          const call = client.callTool(
+            { name: "list_domains", arguments: {} },
+            { signal: controller.signal },
+          );
+          const outcome = expect(call).rejects.toThrow();
+          await apiServer.received(1);
+          controller.abort();
+          await outcome;
+          await vi.waitFor(() => expect(connectionClosed).toBe(true));
+        });
+      },
+    );
   });
 });
 

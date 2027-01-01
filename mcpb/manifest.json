@@ -16,6 +16,11 @@
   "homepage": "https://github.com/martinzachariassen/domeneshop-mcp#readme",
   "documentation": "https://github.com/martinzachariassen/domeneshop-mcp#readme",
   "support": "https://github.com/martinzachariassen/domeneshop-mcp/issues",
+  "icon": "icon.png",
+  "privacy_policies": [
+    "https://github.com/martinzachariassen/domeneshop-mcp/blob/main/docs/how-it-works.md#privacy",
+    "https://domene.shop/privacy"
+  ],
   "license": "MIT",
   "keywords": ["domeneshop", "dns", "domains"],
   "server": {
@@ -66,6 +71,10 @@
     {
       "name": "list_dns_records",
       "description": "List DNS records for a domain"
+    },
+    {
+      "name": "find_dns_records",
+      "description": "Find DNS records across all domains by value, host or type"
     },
     {
       "name": "get_dns_record",

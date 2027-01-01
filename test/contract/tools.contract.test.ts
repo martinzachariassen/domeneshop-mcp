@@ -27,6 +27,11 @@ const CALLS: [string, Args, string[]][] = [
   ["list_domains", { filter: ".no" }, ["GET /domains"]],
   ["get_domain", { domain_id: 1 }, ["GET /domains/{domainId}"]],
   ["list_dns_records", { domain_id: 1, host: "www", type: "A" }, ["GET /domains/{domainId}/dns"]],
+  [
+    "find_dns_records",
+    { data: "192.0.2.1", type: "A" },
+    ["GET /domains", "GET /domains/{domainId}/dns"],
+  ],
   ["get_dns_record", { domain_id: 1, record_id: 1 }, ["GET /domains/{domainId}/dns/{recordId}"]],
   [
     "create_dns_record",
@@ -174,6 +179,7 @@ describe("output schemas accept every response the spec allows", () => {
     ["list_domains", {}, "domains", expect.arrayContaining([DOMAIN_FULL])],
     ["get_domain", { domain_id: 1 }, "id", DOMAIN_FULL.id],
     ["list_dns_records", { domain_id: 1 }, "records", Object.values(CLIENT_RECORDS)],
+    ["find_dns_records", { host: "www" }, "domains_searched", 2],
     ["get_dns_record", { domain_id: 1, record_id: 1 }, "data", RECORDS.A.data],
     ["check_email_dns", { domain_id: 1 }, "dns_managed_here", true],
     ["list_forwards", { domain_id: 1 }, "forwards", expect.arrayContaining([FORWARD_FULL])],

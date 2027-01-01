@@ -13,10 +13,12 @@ const pkg = readJson("package.json") as { name: string; version: string; mcpName
 const server = readJson("server.json") as {
   name: string;
   version: string;
+  icons: { src: string; sizes: string[] }[];
   packages: { identifier: string; version: string; environmentVariables: { name: string }[] }[];
 };
 const manifest = readJson("mcpb/manifest.json") as {
   version: string;
+  icon: string;
   tools: { name: string }[];
 };
 
@@ -40,6 +42,15 @@ describe("MCP Registry and Claude Desktop bundle metadata", () => {
   it("names the server the same in server.json and package.json mcpName", () => {
     expect(server.name).toBe(pkg.mcpName);
     expect(server.packages[0]?.identifier).toBe(pkg.name);
+  });
+
+  it("points at an icon that exists, as a square PNG of the declared size", () => {
+    const [icon] = server.icons;
+    const file = icon?.src.split("/domeneshop-mcp/main/")[1] ?? "";
+    expect(file).toBe(`mcpb/${manifest.icon}`);
+    const png = readFileSync(path.join(repoRoot, file));
+    expect(png.subarray(1, 4).toString()).toBe("PNG");
+    expect(icon?.sizes).toEqual([`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`]);
   });
 
   it("documents every environment variable the CLI reads", () => {
@@ -143,7 +154,7 @@ describe("links between the documents", () => {
   });
 });
 
-describe("README one-click install links (server config encoded in the URL)", () => {
+describe("server configs the documentation hands out", () => {
   const readme = readFileSync(path.join(repoRoot, "README.md"), "utf8");
   const links = (prefix: string): URL[] =>
     [...readme.matchAll(/https:\/\/[^\s"')]+/g)]
@@ -173,23 +184,13 @@ describe("README one-click install links (server config encoded in the URL)", ()
     }
   });
 
-  it("encodes a valid config with password inputs in every VS Code link", () => {
-    const vscode = links("https://insiders.vscode.dev/redirect/mcp/install");
-    expect(vscode.length).toBeGreaterThan(0);
-    for (const url of vscode) {
-      expect(url.searchParams.get("name")).toBe("domeneshop");
-      const config = JSON.parse(url.searchParams.get("config") ?? "") as ServerConfig;
-      expectServerConfig(config);
-
-      const inputs = JSON.parse(url.searchParams.get("inputs") ?? "") as {
-        id: string;
-        password?: boolean;
-      }[];
-      for (const value of Object.values(config.env)) {
-        const id = /^\$\{input:(\w+)\}$/.exec(value)?.[1];
-        expect(id, `env value ${value} should reference an input`).toBeDefined();
-        expect(inputs.find((input) => input.id === id)?.password).toBe(true);
-      }
-    }
+  it("shows a valid Copilot config for VS Code in docs/clients.md", () => {
+    const json = /```json\n([\s\S]+?)```/.exec(docSection("docs/clients.md", "## VS Code"))?.[1];
+    const { mcpServers } = JSON.parse(json ?? "{}") as {
+      mcpServers: Record<string, ServerConfig & { type: string; tools: string[] }>;
+    };
+    const config = mcpServers["domeneshop"];
+    expect(config).toMatchObject({ type: "stdio", tools: ["*"] });
+    expectServerConfig(config as ServerConfig);
   });
 });

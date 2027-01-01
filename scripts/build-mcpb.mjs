@@ -2,7 +2,7 @@
 /**
  * Builds domeneshop-mcp-<version>.mcpb, a one-click install bundle for Claude
  * Desktop. Run `npm run build` first. The bundle contains the compiled server,
- * its production dependencies and mcpb/manifest.json.
+ * its production dependencies, mcpb/manifest.json and the icon.
  */
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -24,7 +24,23 @@ export function stageBundle(root, staging) {
   for (const file of BUNDLE_FILES) {
     cpSync(path.join(root, file), path.join(staging, file), { recursive: true });
   }
-  cpSync(path.join(root, "mcpb", "manifest.json"), path.join(staging, "manifest.json"));
+  for (const file of ["manifest.json", "icon.png"]) {
+    cpSync(path.join(root, "mcpb", file), path.join(staging, file));
+  }
+}
+
+/**
+ * Runs the npm that started this script through Node, because Windows cannot
+ * start npm.cmd without a shell.
+ * @param {string[]} args
+ * @param {string} cwd
+ */
+function npm(args, cwd) {
+  const cli = process.env["npm_execpath"];
+  if (!cli) {
+    throw new Error("Run this with `npm run mcpb:build`.");
+  }
+  execFileSync(process.execPath, [cli, ...args], { cwd, stdio: "inherit" });
 }
 
 if (import.meta.main) {
@@ -32,8 +48,6 @@ if (import.meta.main) {
   const staging = path.join(root, "mcpb", "build");
   const { version } = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
   const output = path.join(root, `domeneshop-mcp-${version}.mcpb`);
-  const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-  const npx = process.platform === "win32" ? "npx.cmd" : "npx";
 
   try {
     stageBundle(root, staging);
@@ -43,13 +57,8 @@ if (import.meta.main) {
   }
 
   const skipHuskyPrepareHook = "--ignore-scripts";
-  execFileSync(npm, ["ci", "--omit=dev", skipHuskyPrepareHook, "--no-audit", "--no-fund"], {
-    cwd: staging,
-    stdio: "inherit",
-  });
-  execFileSync(npx, ["--yes", "@anthropic-ai/mcpb@2.1.2", "pack", staging, output], {
-    stdio: "inherit",
-  });
+  npm(["ci", "--omit=dev", skipHuskyPrepareHook, "--no-audit", "--no-fund"], staging);
+  npm(["exec", "--yes", "--", "@anthropic-ai/mcpb@2.1.2", "pack", staging, output], root);
 
   console.log(`Built ${path.relative(root, output)}`);
 }

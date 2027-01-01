@@ -33,7 +33,7 @@ npm run build          # compile to ./dist
 ```
 
 A Git hook runs Biome on the files you commit, and checks the types. CI runs the
-checks above on Node.js 22, 24 and 26, and also checks that the README banner is up
+checks above on Node.js 22, 24 and 26, runs the tests on Windows, and also checks that the README banner is up
 to date, that the package and the Claude Desktop bundle build, and that no
 dependency has a known serious vulnerability.
 

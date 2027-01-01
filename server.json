@@ -5,6 +5,13 @@
   "description": "Manage Domeneshop domains, DNS records, HTTP forwards, dynamic DNS and invoices.",
   "version": "2.0.12",
   "websiteUrl": "https://github.com/martinzachariassen/domeneshop-mcp#readme",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/martinzachariassen/domeneshop-mcp/main/mcpb/icon.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    }
+  ],
   "repository": {
     "url": "https://github.com/martinzachariassen/domeneshop-mcp",
     "source": "github"

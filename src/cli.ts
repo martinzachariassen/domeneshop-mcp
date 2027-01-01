@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { ConfigError, ENV_HELP, isTruthy, loadConfig } from "./config.js";
 import { DomeneshopClient, type RequestEvent } from "./domeneshop/index.js";
-import { createServer } from "./mcp/index.js";
+import { createServer, type ToolFilter } from "./mcp/index.js";
 import { VERSION } from "./version.js";
 
 export const USAGE = `domeneshop-mcp ${VERSION}
@@ -25,7 +25,8 @@ export interface CliIO {
   /** stdout carries the MCP protocol, so only --help and --version write here. */
   stdout: (text: string) => void;
   stderr: (text: string) => void;
-  connect: (server: McpServer) => Promise<void>;
+  /** Calls the factory once a client connects, and again if it must start over with another protocol version. */
+  serve: (createServer: () => McpServer) => { close: () => Promise<void> };
   onSignal: (signal: NodeJS.Signals, handler: (signal: NodeJS.Signals) => void) => void;
   exit: (code: number) => void;
   /** Points the client at a fake API under test; the bin never sets it, so users cannot. */
@@ -80,12 +81,14 @@ async function start(
     timeoutMs: config.timeoutMs,
     onResponse: config.debug ? (event) => log(formatRequest(event)) : undefined,
   });
-  const server = createServer(client, {
+  const filter: ToolFilter = {
     readOnly: config.readOnly,
     tools: config.tools,
     disabledTools: config.disabledTools,
-    onWarning: (message) => log(`warning: ${message}`),
-  });
+  };
+  reportFilterProblems(client, filter, log);
+
+  const connection = io.serve(() => createServer(client, filter));
 
   let shuttingDown = false;
   const shutdown = (signal: NodeJS.Signals): void => {
@@ -96,7 +99,7 @@ async function start(
     if (config.debug) {
       log(`received ${signal}, shutting down`);
     }
-    server.close().then(
+    connection.close().then(
       () => io.exit(0),
       () => io.exit(1),
     );
@@ -104,11 +107,19 @@ async function start(
   io.onSignal("SIGINT", shutdown);
   io.onSignal("SIGTERM", shutdown);
 
-  await io.connect(server);
   if (config.debug) {
     log(`v${VERSION} connected over stdio${config.readOnly ? " (read-only)" : ""}`);
   }
   return undefined;
+}
+
+/** Builds a server nobody connects to, so a bad filter stops the program and each warning is logged once. */
+function reportFilterProblems(
+  client: DomeneshopClient,
+  filter: ToolFilter,
+  log: (message: string) => void,
+): void {
+  createServer(client, { ...filter, onWarning: (message) => log(`warning: ${message}`) });
 }
 
 export function formatRequest(event: RequestEvent): string {

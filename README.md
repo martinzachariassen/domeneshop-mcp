@@ -20,11 +20,14 @@ settings and changes them for you.
   <img src="https://raw.githubusercontent.com/martinzachariassen/domeneshop-mcp/main/.github/assets/demo.gif" alt="A Claude Code session. Asked to point blog.example.no to a GitHub Pages site, Claude shows the DNS record it wants to create, waits for approval and adds it. It then lists every DNS record for example.no, with the new one next to the others." width="800">
 </p>
 
+**Norsk?** Les [Kom i gang](https://github.com/martinzachariassen/domeneshop-mcp/blob/main/docs/kom-i-gang.md), en kort veiledning for Claude Desktop.
+
 ## What you can ask
 
 - "Which of my domains renew this year?"
 - "Point blog.example.no to my GitHub Pages site, your-name.github.io"
 - "Show all DNS records for example.no"
+- "Which of my names point to the old server, 192.0.2.1?"
 - "Is email set up correctly for example.no?"
 - "Forward old.example.no to https://example.no"
 - "Add the TXT record Google gave me to verify my domain"
@@ -57,15 +60,14 @@ them like a password. You can delete them there at any time to cut off access.
 claude mcp add domeneshop --scope user --env DOMENESHOP_API_TOKEN=<your-api-token> --env DOMENESHOP_API_SECRET=<your-api-secret> -- npx -y domeneshop-mcp
 ```
 
-**Cursor and VS Code** (need [Node.js](https://nodejs.org) 22 or newer)
+**Cursor**, now also called Grok Build (needs [Node.js](https://nodejs.org) 22 or newer)
 
 [![Install in Cursor](https://img.shields.io/badge/Cursor-Install-000000?style=flat-square&logo=cursor&logoColor=white)](https://cursor.com/en/install-mcp?name=domeneshop&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImRvbWVuZXNob3AtbWNwIl0sImVudiI6eyJET01FTkVTSE9QX0FQSV9UT0tFTiI6Ijx5b3VyLWFwaS10b2tlbj4iLCJET01FTkVTSE9QX0FQSV9TRUNSRVQiOiI8eW91ci1hcGktc2VjcmV0PiJ9fQ%3D%3D)
-[![Install in VS Code](https://img.shields.io/badge/VS_Code-Install-0098FF?style=flat-square&logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=domeneshop&inputs=%5B%7B%22type%22%3A%22promptString%22%2C%22id%22%3A%22domeneshop_api_token%22%2C%22description%22%3A%22Domeneshop%20API%20token%22%2C%22password%22%3Atrue%7D%2C%7B%22type%22%3A%22promptString%22%2C%22id%22%3A%22domeneshop_api_secret%22%2C%22description%22%3A%22Domeneshop%20API%20secret%22%2C%22password%22%3Atrue%7D%5D&config=%7B%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22domeneshop-mcp%22%5D%2C%22env%22%3A%7B%22DOMENESHOP_API_TOKEN%22%3A%22%24%7Binput%3Adomeneshop_api_token%7D%22%2C%22DOMENESHOP_API_SECRET%22%3A%22%24%7Binput%3Adomeneshop_api_secret%7D%22%7D%7D)
 
-VS Code asks for your token and secret. For Cursor, open
-`~/.cursor/mcp.json` afterwards and replace the two placeholders with your own.
+Then open `~/.cursor/mcp.json` and replace the two placeholders with your own
+token and secret.
 
-**Codex, Windsurf or another app?** See [setup for every app](https://github.com/martinzachariassen/domeneshop-mcp/blob/main/docs/clients.md).
+**VS Code, ChatGPT, Codex, Devin Desktop or another app?** See [setup for every app](https://github.com/martinzachariassen/domeneshop-mcp/blob/main/docs/clients.md).
 
 ### 3. Try it
 
@@ -116,16 +118,17 @@ starts it in the background, so you never have to run it yourself.
 | Area | What the assistant can do |
 | --- | --- |
 | Domains | List your domains, with renewal dates and nameservers |
-| DNS | See, add, change and delete records of every type Domeneshop supports |
+| DNS | See, add, change and delete records of every type Domeneshop supports, and search all domains at once |
 | Email | Check that MX, SPF, DKIM and DMARC are in place |
 | Forwarding | Send visitors from one address to another |
-| Dynamic DNS | Keep a name pointed at your current IP address |
+| Dynamic DNS | Point a name at your current IP address, each time you ask |
 | Invoices | List and look up invoices |
 
 Every tool and setting is listed in the [reference](https://github.com/martinzachariassen/domeneshop-mcp/blob/main/docs/reference.md).
 
 ## Learn more
 
+- [Kom i gang](https://github.com/martinzachariassen/domeneshop-mcp/blob/main/docs/kom-i-gang.md): a short guide in Norwegian
 - [Recipes](https://github.com/martinzachariassen/domeneshop-mcp/blob/main/docs/recipes.md): common tasks, from website to email
 - [Setup for every app](https://github.com/martinzachariassen/domeneshop-mcp/blob/main/docs/clients.md): also Homebrew, updating and uninstalling
 - [How it works](https://github.com/martinzachariassen/domeneshop-mcp/blob/main/docs/how-it-works.md): privacy, safety and DNS words explained

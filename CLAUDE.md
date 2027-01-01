@@ -20,7 +20,8 @@ npm run banner:check  # fail if they are stale or over the size budget; CI runs 
 npm run demo:build   # re-record the README demo GIF (needs vhs, ffmpeg and a logged-in Claude Code)
 ```
 
-CI runs typecheck, lint, `format:check`, `test:coverage` and build on Node 22/24/26. A Husky
+CI runs typecheck, lint, `format:check`, `test:coverage` and build on Node 22/24/26, and the tests and bundle
+build on Windows. A Husky
 pre-commit hook runs `biome check` on staged files plus a full typecheck.
 
 ## Layout
@@ -40,7 +41,8 @@ The package publishes only the `domeneshop-mcp` bin (`"exports": {}`); nothing i
 
 `src/cli.ts` holds the CLI: parses flags, loads env config via `src/config.ts`
 (credentials, read-only mode, tool allow/deny lists, timeout, debug), builds the
-client and connects. All process access goes through an injected `CliIO`, so
+client and serves it. `serveStdio` gets a server factory and supports both the
+2026-07-28 and the older MCP revisions. All process access goes through an injected `CliIO`, so
 it runs in-process under test; `src/index.ts` is only the bin shim that wires
 it to stdio and `process`. Tool filtering lives in `mcp/registry.ts`: register
 functions take a `ToolRegistrar`, not the `McpServer` itself.
@@ -53,7 +55,9 @@ Imports use subpath aliases in tests only (`#domeneshop/*`, `#mcp/*`, `#testing/
 The README is for newcomers: short, plain language, absolute URLs (npm shows it
 too, without `docs/`). Details live in `docs/`: `clients.md` (setup per app),
 `recipes.md`, `how-it-works.md` (safety, privacy, DNS words), `reference.md` (tools,
-settings, record types) and `troubleshooting.md`. `test/distribution.test.ts` checks
+settings, record types) and `troubleshooting.md`. `kom-i-gang.md` is the one page in
+Norwegian: a quick start for Claude Desktop only. Update it when those steps change,
+and keep everything else in English. `test/distribution.test.ts` checks
 that `reference.md` lists every tool and environment variable, that the install
 links in the README are valid, and that links between the documents resolve. Never
 say that the server asks before a change: that is up to the client.
@@ -147,7 +151,9 @@ they drift or if the manifest's tool list no longer matches the server. Adding
 or renaming a tool means updating `mcpb/manifest.json` too.
 
 Merging the release PR is the only manual step. `release-pr.yml` then tags
-`vX.Y.Z`, and `release.yml` publishes to npm and the MCP Registry, attests build
+`vX.Y.Z`, and `release.yml` takes over in two jobs: `build` tests and packs without
+write access, and `publish`, which never runs `npm ci`, handles the finished files. It
+publishes to npm and the MCP Registry, attests build
 provenance for the npm tarball and the `.mcpb`, publishes a GitHub Release with both
 and the attestation bundle (`*.sigstore.json`; OpenSSF Scorecard's Signed-Releases
 check reads it), then
@@ -163,7 +169,8 @@ the new version: check `gh pr list -R martinzachariassen/homebrew-tap` and
 tap's macOS test-bot, so this can take a few minutes. If `release.yml` fails (the
 MCP Registry step can outlast npm propagation), re-run the failed job with
 `gh run rerun <id> --failed`: the npm, Registry and tap steps skip what is already
-done. Never bump the formula by hand.
+done. Never bump the formula by hand. When bumping `MCP_PUBLISHER_VERSION`, update
+`MCP_PUBLISHER_SHA256` with it.
 
 Both workflows write with a token from one GitHub App installed on both repos
 (`HOMEBREW_APP_CLIENT_ID` variable + `HOMEBREW_APP_PRIVATE_KEY` secret), not
