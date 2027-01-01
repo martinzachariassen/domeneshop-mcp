@@ -85,4 +85,10 @@ afterwards.
 > change anything.
 
 The assistant can only guess what is in use. Keep the list, and delete one record
-at a time, because deleted records cannot be restored.
+at a time, so it is easy to see what to put back.
+
+## Undo a change
+
+> That was wrong. Put the record back the way it was.
+
+This works in the same chat, where the assistant can still see the old values.

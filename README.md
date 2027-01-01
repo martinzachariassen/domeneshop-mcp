@@ -94,8 +94,9 @@ change nothing. It is a switch in Claude Desktop. In other apps, add
   a config file you can also
   [hide single tools](https://github.com/martinzachariassen/domeneshop-mcp/blob/main/docs/reference.md#settings).
 
-Deleted records cannot be restored. Before a big change, ask the assistant to
-list all DNS records and keep the list. Read more about
+There is no undo button, but the assistant gets the old values of whatever it
+changes or deletes, so you can ask it to put them back. Before a big change, ask
+it to list all DNS records and keep the list. Read more about
 [safety and privacy](https://github.com/martinzachariassen/domeneshop-mcp/blob/main/docs/how-it-works.md#safety).
 
 ## How it works
