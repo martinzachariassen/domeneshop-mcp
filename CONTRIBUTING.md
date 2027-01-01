@@ -102,7 +102,9 @@ npm run spec:update
 
 Use an account with a domain you can experiment on. The suite reads the account,
 and creates, changes and deletes a temporary `_mcp-e2e-*` TXT record and
-`mcp-e2e-*` forward on that domain. Without these variables it is skipped.
+`mcp-e2e-*` forward on that domain. It also creates and deletes `mcp-probe-*`
+records to find out how the API behaves where its documentation is silent, and
+prints the answers. Without these variables it is skipped.
 
 ```sh
 DOMENESHOP_E2E_TOKEN=... DOMENESHOP_E2E_SECRET=... DOMENESHOP_E2E_DOMAIN_ID=123 \
