@@ -150,9 +150,9 @@ flowchart TD
   accDescr: A pull request with a changeset is merged to main, which opens or updates the release pull request. A maintainer merges that, the version is tagged, and a job without publishing rights tests and packs it. A second job publishes to npm, the MCP Registry and GitHub Releases, and opens a pull request in the Homebrew tap, which merges itself when its checks pass.
   changeset[Changeset merged to main] --> pr[Release pull request<br/>opened or updated]
   pr -- "a maintainer merges it" --> tag[Tag vX.Y.Z]
-  tag --> build[build: test and pack,<br/>no publishing rights]
-  build --> publish[publish: the finished files]
-  publish --> npm[npm] --> registry[MCP Registry] --> release[GitHub Release] --> tap[Homebrew pull request,<br/>merges itself]
+  tag --> build["<b>build</b><br/>tests and packs,<br/>can't publish"]
+  build -- finished files --> publish["<b>publish</b><br/>npm, MCP Registry,<br/>GitHub Release"]
+  publish --> tap[Homebrew pull request,<br/>merges itself]
 ```
 
 If the automatic tag ever fails, tag by hand:

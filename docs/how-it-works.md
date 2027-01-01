@@ -40,22 +40,16 @@ to it directly.
 flowchart TD
   accTitle: Which safeguard sits where
   accDescr: domeneshop-mcp offers only the tools your settings allow. The assistant in your AI app picks one. If the app is set up to ask, you approve or refuse. domeneshop-mcp then checks the values, and only valid ones are sent to Domeneshop, where the change is live at once.
-  subgraph s1 [domeneshop-mcp]
-    tools[Offers only the tools<br/>your settings allow]
-  end
-  subgraph app [Your AI app]
-    pick[The assistant picks a tool] --> ask{Set up<br/>to ask you?}
-    ask -- yes --> approve{Do you<br/>approve?}
-  end
-  subgraph s2 [domeneshop-mcp]
-    valid{Are the<br/>values valid?}
-  end
-  tools --> pick
-  ask -- no --> valid
-  approve -- yes --> valid
-  approve -- no --> stop[Nothing is changed]
-  valid -- no --> stop
-  valid -- yes --> live[Domeneshop makes<br/>the change, live at once]
+  tools["<b>domeneshop-mcp</b><br/>offers only the tools<br/>your settings allow"]
+  ask["<b>Your AI app</b><br/>picks a tool, and asks<br/>you if it is set up to"]
+  check["<b>domeneshop-mcp</b><br/>checks the values"]
+  live["<b>Domeneshop</b><br/>makes the change,<br/>live at once"]
+  stop([Nothing is changed])
+  tools --> ask
+  ask -- "you approve, or<br/>it doesn't ask" --> check
+  ask -- "you say no" --> stop
+  check -- valid --> live
+  check -- not valid --> stop
 ```
 
 **Approval happens in your app, not here.** The server tells the app which tools

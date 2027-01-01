@@ -25,13 +25,13 @@ Ask the assistant *"Show that record, and which nameservers the domain uses"*. T
 flowchart TD
   accTitle: Finding out why a DNS change does not show
   accDescr: If the record is not saved with the new value, ask for the change again. If it is, but the domain does not use Domeneshop's nameservers, change the record where its DNS is managed. Otherwise wait until the record's old TTL has passed, usually an hour. If it still doesn't show, open an issue.
-  saved{Is the new<br/>value saved?}
-  saved -- no --> again[Ask for the change again]
-  saved -- yes --> ns{Does the domain use<br/>Domeneshop's nameservers?}
-  ns -- no --> other[Change it where the<br/>domain's DNS is managed]
-  ns -- yes --> ttl{Has the old<br/>TTL passed?}
-  ttl -- no --> wait[Wait, usually<br/>up to an hour]
-  ttl -- yes --> issue[Open an issue]
+  saved[Is the new value saved?]
+  saved -- no --> again([Ask for the change again])
+  saved -- yes --> ns[Does the domain use<br/>Domeneshop's nameservers?]
+  ns -- no --> other([Change it where the<br/>domain's DNS is managed])
+  ns -- yes --> ttl[Has the old TTL passed?]
+  ttl -- no --> wait([Wait, usually<br/>up to an hour])
+  ttl -- yes --> issue([Open an issue])
 ```
 
 ## See what the server does
