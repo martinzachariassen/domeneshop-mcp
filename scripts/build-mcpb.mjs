@@ -29,13 +29,25 @@ export function stageBundle(root, staging) {
   }
 }
 
+/**
+ * Runs the npm that started this script through Node, because Windows cannot
+ * start npm.cmd without a shell.
+ * @param {string[]} args
+ * @param {string} cwd
+ */
+function npm(args, cwd) {
+  const cli = process.env["npm_execpath"];
+  if (!cli) {
+    throw new Error("Run this with `npm run mcpb:build`.");
+  }
+  execFileSync(process.execPath, [cli, ...args], { cwd, stdio: "inherit" });
+}
+
 if (import.meta.main) {
   const root = process.cwd();
   const staging = path.join(root, "mcpb", "build");
   const { version } = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
   const output = path.join(root, `domeneshop-mcp-${version}.mcpb`);
-  const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-  const npx = process.platform === "win32" ? "npx.cmd" : "npx";
 
   try {
     stageBundle(root, staging);
@@ -45,13 +57,8 @@ if (import.meta.main) {
   }
 
   const skipHuskyPrepareHook = "--ignore-scripts";
-  execFileSync(npm, ["ci", "--omit=dev", skipHuskyPrepareHook, "--no-audit", "--no-fund"], {
-    cwd: staging,
-    stdio: "inherit",
-  });
-  execFileSync(npx, ["--yes", "@anthropic-ai/mcpb@2.1.2", "pack", staging, output], {
-    stdio: "inherit",
-  });
+  npm(["ci", "--omit=dev", skipHuskyPrepareHook, "--no-audit", "--no-fund"], staging);
+  npm(["exec", "--yes", "--", "@anthropic-ai/mcpb@2.1.2", "pack", staging, output], root);
 
   console.log(`Built ${path.relative(root, output)}`);
 }
