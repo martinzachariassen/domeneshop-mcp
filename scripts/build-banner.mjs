@@ -275,7 +275,7 @@ const CHIPS = [
   { label: "READ-ONLY MODE", highlighted: true },
   { label: "ALLOW / DENY LISTS", highlighted: false },
   { label: "VALIDATED INPUT", highlighted: false },
-  { label: "17 TOOLS · STDIO", highlighted: false },
+  { label: "18 TOOLS · STDIO", highlighted: false },
 ];
 const CHIP_FONT_SIZE = 13;
 const CHIP_SPACING = 1.6;
@@ -395,7 +395,7 @@ const render = (
     <rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" rx="4" fill="${t.card}" stroke="${t.ink}" stroke-width="1.5"/>
     <text x="22" y="30" font-size="13" letter-spacing="2.4" fill="${t.muted}">ASSISTANT SESSION</text>
     <text x="${CARD_INNER_RIGHT}" y="30" text-anchor="end" font-size="13" letter-spacing="2.4" fill="${t.accent}" class="statusConnected"><tspan class="live">●</tspan> CONNECTED</text>
-    <text x="${CARD_INNER_RIGHT}" y="30" text-anchor="end" font-size="13" letter-spacing="2.4" fill="${t.string}" class="statusReadOnly" opacity="0"><tspan class="live">●</tspan> READ-ONLY · 8 TOOLS</text>
+    <text x="${CARD_INNER_RIGHT}" y="30" text-anchor="end" font-size="13" letter-spacing="2.4" fill="${t.string}" class="statusReadOnly" opacity="0"><tspan class="live">●</tspan> READ-ONLY · 9 TOOLS</text>
     <line x1="0" y1="46" x2="${CARD_WIDTH}" y2="46" stroke="${t.ink}" stroke-width="1.5"/>
 
     <g clip-path="url(#feed-clip)">

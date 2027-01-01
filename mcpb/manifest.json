@@ -92,6 +92,10 @@
       "description": "Delete a DNS record"
     },
     {
+      "name": "check_email_dns",
+      "description": "Check a domain's MX, SPF, DKIM and DMARC records"
+    },
+    {
       "name": "list_forwards",
       "description": "List HTTP forwards for a domain"
     },

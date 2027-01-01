@@ -14,6 +14,7 @@ const VALID: Record<string, Args> = {
   patch_dns_record: { domain_id: 42, record_id: 7, ttl: 3600 },
   upsert_dns_record: { domain_id: 42, host: "www", type: "A", data: "192.0.2.1" },
   delete_dns_record: { domain_id: 42, record_id: 7 },
+  check_email_dns: { domain_id: 42 },
   list_forwards: { domain_id: 42 },
   get_forward: { domain_id: 42, host: "www" },
   create_forward: { domain_id: 42, host: "www", url: "https://example.com" },
@@ -27,7 +28,7 @@ const VALID: Record<string, Args> = {
 const DOMAIN_TOOLS = Object.keys(VALID).filter((tool) => "domain_id" in (VALID[tool] ?? {}));
 const RECORD_ID_TOOLS = Object.keys(VALID).filter((tool) => "record_id" in (VALID[tool] ?? {}));
 const DNS_WRITE_TOOLS = ["create_dns_record", "update_dns_record", "upsert_dns_record"];
-const WRITE_TOOLS = Object.keys(VALID).filter((tool) => !/^(list|get)_/.test(tool));
+const WRITE_TOOLS = Object.keys(VALID).filter((tool) => !/^(list|get|check)_/.test(tool));
 const FORWARD_HOST_TOOLS = ["get_forward", "create_forward", "update_forward", "delete_forward"];
 const BAD_IDS: [string, unknown][] = [
   ["zero", 0],

@@ -12,6 +12,7 @@ const ARGS_BY_TOOL: Record<string, Record<string, unknown>> = {
   patch_dns_record: { domain_id: 42, record_id: 7, ttl: 3600 },
   upsert_dns_record: { domain_id: 42, host: "www", type: "A", data: "192.0.2.1" },
   delete_dns_record: { domain_id: 42, record_id: 7 },
+  check_email_dns: { domain_id: 42 },
   list_forwards: { domain_id: 42 },
   get_forward: { domain_id: 42, host: "www" },
   create_forward: { domain_id: 42, host: "www", url: "https://example.com" },
