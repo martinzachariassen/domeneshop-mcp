@@ -25,6 +25,7 @@ settings and changes them for you.
 - "Which of my domains renew this year?"
 - "Point blog.example.no to my GitHub Pages site, your-name.github.io"
 - "Show all DNS records for example.no"
+- "Which of my names point to the old server, 192.0.2.1?"
 - "Is email set up correctly for example.no?"
 - "Forward old.example.no to https://example.no"
 - "Add the TXT record Google gave me to verify my domain"
@@ -116,7 +117,7 @@ starts it in the background, so you never have to run it yourself.
 | Area | What the assistant can do |
 | --- | --- |
 | Domains | List your domains, with renewal dates and nameservers |
-| DNS | See, add, change and delete records of every type Domeneshop supports |
+| DNS | See, add, change and delete records of every type Domeneshop supports, and search all domains at once |
 | Email | Check that MX, SPF, DKIM and DMARC are in place |
 | Forwarding | Send visitors from one address to another |
 | Dynamic DNS | Keep a name pointed at your current IP address |
